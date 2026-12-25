@@ -1,0 +1,13 @@
+# Settings for the hosted server on Cloudflare Workers.
+# Deploy from the repo root:  npx wrangler deploy --config server/wrangler.toml
+name = "screener-ai"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+BOLNA_AGENT_ID = "802f8575-222c-4b62-bd4e-a8cea774fc21"
+
+[[kv_namespaces]]
+binding = "CALLS"
+id = "ab6f3a7991084e2eb79352cc267045a2"

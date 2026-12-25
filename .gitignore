@@ -1,0 +1,45 @@
+# Private notes and secrets: never commit
+SCREENER_BRIEF.md
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+keystore.properties
+local.properties
+
+# Build output
+build/
+.gradle/
+*.apk
+*.aab
+node_modules/
+.wrangler/
+
+# Editor and OS
+.idea/
+.vscode/
+.DS_Store
+
+# Saved test call results
+/tests/results/
+
+# Stored call results
+/data/
+
+# Android
+android/local.properties
+android/.kotlin/
+android/app/build/
+
+# Cloudflare local secrets and cache
+.dev.vars
+.wrangler/
+server/.dev.vars
+server/.wrangler/
+
+# Notes for recording the demo video
+SHOTLIST.md
+
+# Private notes
+PREP_NOTES.md

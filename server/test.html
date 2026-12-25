@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screener AI: test calls</title>
+<style>
+  :root { --ink:#16181d; --muted:#6b7280; --line:#e5e7eb; --bg:#f7f7f5; --card:#fff; --accent:#1f4fd8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 20px 64px; display:grid; grid-template-columns: 340px 1fr; gap: 24px; }
+  h1 { grid-column: 1 / -1; font-size: 22px; margin: 0; }
+  h1 small { display:block; font-size:14px; font-weight:400; color:var(--muted); margin-top:4px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .script { display:block; width:100%; text-align:left; background:none; border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:8px; cursor:pointer; font:inherit; color:inherit; }
+  .script.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .script b { display:block; }
+  .script span { font-size:13px; color:var(--muted); }
+  .script .mark { float:right; font-size:13px; }
+  .say { font-size:15px; background:#fafaf7; border-left:3px solid var(--accent); padding:10px 12px; border-radius:0 8px 8px 0; margin:0 0 14px; white-space:pre-wrap; }
+  .row { display:flex; gap:10px; align-items:center; margin-bottom:14px; }
+  button.go { font:inherit; font-weight:600; border:0; border-radius:999px; padding:10px 20px; cursor:pointer; background:var(--accent); color:#fff; }
+  button.go.stop { background:#b42318; }
+  button.go:disabled { opacity:.5; cursor:default; }
+  #state { color:var(--muted); font-size:14px; }
+  #lines { list-style:none; margin:0 0 16px; padding:0; min-height:60px; }
+  #lines li { padding:6px 0; border-bottom:1px solid var(--line); font-size:15px; }
+  #lines li b { display:inline-block; width:62px; color:var(--muted); font-weight:500; font-size:13px; }
+  dl { display:grid; grid-template-columns: 120px 1fr; gap:6px 12px; margin:0; font-size:15px; }
+  dt { color:var(--muted); }
+  dd { margin:0; }
+  .pill { display:inline-block; padding:2px 10px; border-radius:999px; font-weight:600; font-size:13px; background:#eef2ff; color:#1e3a8a; }
+  .ok { color:#067647; } .bad { color:#b42318; }
+  .mic { height:10px; background:var(--line); border-radius:999px; overflow:hidden; margin-bottom:8px; }
+  #micbar { height:100%; width:0%; background:#067647; transition: width .08s linear; }
+  .micnote { font-size:14px; color:var(--muted); margin:0 0 10px; }
+  button.go.ghost { background:none; color:var(--accent); border:1px solid var(--accent); padding:6px 14px; font-weight:500; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Screener AI: test calls <a href="/" style="font-size:14px;font-weight:400;margin-left:8px">See all calls</a><small>Pick a script, press Start, and play the caller out loud. The agent answers through your speakers.</small></h1>
+
+  <section class="card">
+    <h2>Scripted calls</h2>
+    <div id="scripts"></div>
+  </section>
+
+  <section class="card">
+    <h2>You are the caller</h2>
+    <p class="say" id="say"></p>
+    <div class="row">
+      <button class="go" id="btn">Start call</button>
+      <span id="state">Not started</span>
+    </div>
+    <h2>Your microphone</h2>
+    <div class="mic"><div id="micbar"></div></div>
+    <p id="micnote" class="micnote">Press "Check microphone" and speak. The bar should move.</p>
+    <div class="row"><button class="go ghost" id="micbtn">Check microphone</button></div>
+    <h2>Live transcript</h2>
+    <ul id="lines"></ul>
+    <h2>Result</h2>
+    <dl id="result"><dt>Status</dt><dd>No call yet</dd></dl>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/gh/bolna-ai/web-call@v3.2.0/dist/bolna-web-call.min.js"></script>
+<script>
+const SCRIPTS = [
+  { id: "loan-sales", title: "Loan sales pitch", expect: "sales",
+    say: "Hello sir, I am Priya calling from QuickCash Finance. You have a pre-approved personal loan of five lakh rupees at a very low interest rate. Are you interested?" },
+  { id: "delivery-rider", title: "Delivery rider", expect: "delivery",
+    say: "Hello, delivery hai. Main Ramesh, courier se. Aapka parcel leke neeche gate pe khada hoon, please aa jaiye." },
+  { id: "friend", title: "A friend", expect: "personal",
+    say: "Hey, it's Karan. Just checking if we are still on for dinner on Saturday. Call me back when you can." },
+  { id: "hindi-caller", title: "Caller speaking Hindi", expect: "personal",
+    say: "Namaste, main Sharma ji bol raha hoon, aapka padosi. Aapki gaadi meri parking ke saamne khadi hai, zara hata dijiye." },
+  { id: "silent", title: "Caller who says nothing", expect: "unsure",
+    say: "(Stay silent. Let the agent check if you are there and hang up.)" },
+];
+
+const $ = (id) => document.getElementById(id);
+let current = SCRIPTS[0];
+const marks = {};
+
+function drawScripts() {
+  $("scripts").replaceChildren(...SCRIPTS.map((s) => {
+    const b = document.createElement("button");
+    b.className = "script" + (s === current ? " on" : "");
+    const mark = document.createElement("span");
+    mark.className = "mark " + (marks[s.id] === true ? "ok" : marks[s.id] === false ? "bad" : "");
+    mark.textContent = marks[s.id] === true ? "matched" : marks[s.id] === false ? "wrong" : "";
+    const t = document.createElement("b"); t.textContent = s.title;
+    const e = document.createElement("span"); e.textContent = "Expected verdict: " + s.expect;
+    b.append(mark, t, e);
+    b.onclick = () => { current = s; drawScripts(); };
+    return b;
+  }));
+  $("say").textContent = current.say;
+}
+drawScripts();
+
+function row(label, value, cls) {
+  const dt = document.createElement("dt"); dt.textContent = label;
+  const dd = document.createElement("dd"); dd.textContent = value ?? "-"; if (cls) dd.className = cls;
+  return [dt, dd];
+}
+
+function showResult(r, script) {
+  const match = r.verdict === script.expect;
+  marks[script.id] = match; drawScripts();
+  const verdict = document.createElement("dd");
+  const pill = document.createElement("span"); pill.className = "pill"; pill.textContent = r.verdict || "none";
+  const note = document.createElement("span"); note.className = match ? "ok" : "bad";
+  note.textContent = match ? "  matches expected" : "  expected " + script.expect;
+  verdict.append(pill, note);
+  const dt = document.createElement("dt"); dt.textContent = "Verdict";
+  $("result").replaceChildren(
+    dt, verdict,
+    ...row("Caller", r.callerName),
+    ...row("Purpose", r.purpose),
+    ...row("Summary", r.summary),
+    ...row("Call length", r.durationSeconds != null ? Math.round(r.durationSeconds) + " seconds" : null),
+    ...row("Ended because", r.endedBecause),
+    ...row("Cost", r.costCents != null ? r.costCents + " US cents" : null),
+  );
+}
+
+async function waitForResult(id, script) {
+  for (let i = 0; i < 40; i++) {
+    $("result").replaceChildren(...row("Status", "Waiting for Bolna to write up the call (" + (i * 3) + "s)"));
+    await new Promise((ok) => setTimeout(ok, 3000));
+    const r = await fetch("/api/calls/" + id).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+    if (r && r.ready) return showResult(r, script);
+    if (r && r.finished && i > 15) return showResult(r, script);
+  }
+  $("result").replaceChildren(...row("Status", "No result after two minutes. Check the call in the Bolna dashboard.", "bad"));
+}
+
+// Microphone meter: shows whether the browser is actually hearing you.
+let micOn = false, micPeak = 0;
+async function startMic() {
+  if (micOn) return;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    micOn = true;
+    const label = stream.getAudioTracks()[0]?.label || "unknown microphone";
+    const ctx = new AudioContext();
+    const an = ctx.createAnalyser(); an.fftSize = 512;
+    ctx.createMediaStreamSource(stream).connect(an);
+    const buf = new Uint8Array(an.fftSize);
+    const started = Date.now();
+    setInterval(() => {
+      an.getByteTimeDomainData(buf);
+      let peak = 0; for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
+      const level = Math.min(100, Math.round(peak / 128 * 300));
+      micPeak = Math.max(micPeak, level);
+      $("micbar").style.width = level + "%";
+      const quiet = Date.now() - started > 4000 && micPeak < 8;
+      $("micnote").textContent = quiet
+        ? "Nothing heard from: " + label + ". Check the input device in System Settings, Sound, Input."
+        : "Listening on: " + label;
+      $("micnote").className = "micnote" + (quiet ? " bad" : "");
+    }, 80);
+  } catch (e) {
+    $("micnote").textContent = "The browser blocked the microphone (" + e.name + "). Open this page in Chrome and allow the microphone.";
+    $("micnote").className = "micnote bad";
+  }
+}
+$("micbtn").onclick = startMic;
+
+const call = new BolnaWebCall({ sessionUrl: "/api/bolna-session", transcript: "final" });
+let live = false, startedWith = null;
+
+call.on("state-change", (s) => { $("state").textContent = s; });
+call.on("call-start", () => { live = true; $("btn").textContent = "End call"; $("btn").classList.add("stop"); $("btn").disabled = false; });
+call.on("transcript", () => {
+  $("lines").replaceChildren(...call.getTranscript().map((l) => {
+    const li = document.createElement("li");
+    const who = document.createElement("b"); who.textContent = l.role === "user" ? "Caller" : "Agent";
+    li.append(who, document.createTextNode(l.text || ""));
+    return li;
+  }));
+});
+call.on("error", (e) => { $("state").textContent = "Error: " + e.code + " " + (e.message || ""); $("btn").disabled = false; });
+call.on("call-end", () => {
+  live = false; $("btn").textContent = "Start call"; $("btn").classList.remove("stop"); $("btn").disabled = false;
+  const id = call.getRunId();
+  if (id && startedWith) waitForResult(id, startedWith);
+});
+
+$("btn").onclick = async () => {
+  if (live) return call.stop();
+  $("btn").disabled = true; startedWith = current; $("lines").replaceChildren(); startMic();
+  try { await call.start(); } catch (e) { $("btn").disabled = false; }
+};
+</script>
+</body>
+</html>

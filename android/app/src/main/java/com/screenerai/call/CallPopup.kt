@@ -1,0 +1,222 @@
+package com.screenerai.call
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.telecom.TelecomManager
+import android.telephony.TelephonyCallback
+import android.telephony.TelephonyManager
+import android.util.Log
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import android.widget.LinearLayout
+import android.widget.TextView
+
+/**
+ * The popup shown over an incoming call from an unknown number.
+ *
+ * It is a small window drawn on top of the phone's own incoming call screen
+ * ("display over other apps"). It carries the lock screen fixes from the 2024
+ * version: the window asks to be shown when locked and to turn the screen on.
+ */
+object CallPopup {
+    private const val TAG = "ScreenerAI"
+    private val main = Handler(Looper.getMainLooper())
+    private var view: View? = null
+    private var callback: TelephonyCallback? = null
+    private var timeout: Runnable? = null
+
+    fun show(context: Context, number: String) = main.post {
+        if (!Settings.canDrawOverlays(context)) {
+            Log.w(TAG, "Popup not shown: 'display over other apps' is off")
+            return@post
+        }
+        hide(context)
+
+        val popup = buildView(context, number)
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
+                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            // Centre of the screen: clear of the answer and decline controls,
+            // which sit at the top when unlocked and at the bottom when locked.
+            gravity = Gravity.CENTER
+            windowAnimations = 0
+        }
+
+        try {
+            context.getSystemService(WindowManager::class.java).addView(popup, params)
+            view = popup
+            watchForCallEnd(context)
+            Log.d(TAG, "Popup shown")
+        } catch (e: Exception) {
+            Log.e(TAG, "Popup could not be shown: ${e.message}")
+        }
+    }
+
+    fun hide(context: Context) {
+        val current = view ?: return
+        view = null
+        try {
+            context.getSystemService(WindowManager::class.java).removeView(current)
+        } catch (e: Exception) {
+            Log.w(TAG, "Popup already gone: ${e.message}")
+        }
+        stopWatching(context)
+    }
+
+    /**
+     * Ends the ringing call. The mobile network then treats the user as busy
+     * and, with call forwarding switched on, sends the caller to the AI.
+     *
+     * Android marks endCall() as deprecated but gives ordinary apps no replacement
+     * for ending a call the user has seen ring.
+     */
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    fun sendToAi(context: Context, number: String) {
+        val allowed = context.checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!allowed) {
+            Log.w(TAG, "Cannot end the call: phone permission not granted")
+        } else {
+            try {
+                val ended = context.getSystemService(TelecomManager::class.java).endCall()
+                Log.d(TAG, "endCall() returned $ended")
+                // The caller is now on their way to the AI. Tell the user what it finds.
+                if (ended) ResultNotifier.watch(context, number)
+            } catch (e: Exception) {
+                Log.e(TAG, "endCall() failed: ${e.message}")
+            }
+        }
+        hide(context)
+    }
+
+    // Take the popup down when the call is answered, declined or stops ringing.
+    private fun watchForCallEnd(context: Context) {
+        if (context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+            // Without the permission we cannot see the call end, so do not leave the popup up forever.
+            giveUpAfterAWhile(context)
+            return
+        }
+        val listener = object : TelephonyCallback(), TelephonyCallback.CallStateListener {
+            override fun onCallStateChanged(state: Int) {
+                if (state != TelephonyManager.CALL_STATE_RINGING) hide(context)
+            }
+        }
+        try {
+            context.getSystemService(TelephonyManager::class.java)
+                .registerTelephonyCallback(context.mainExecutor, listener)
+            callback = listener
+        } catch (e: Exception) {
+            Log.w(TAG, "Cannot watch call state: ${e.message}")
+            giveUpAfterAWhile(context)
+        }
+    }
+
+    private fun giveUpAfterAWhile(context: Context) {
+        val task = Runnable { hide(context) }
+        timeout = task
+        main.postDelayed(task, 45_000)
+    }
+
+    private fun stopWatching(context: Context) {
+        timeout?.let { main.removeCallbacks(it) }
+        timeout = null
+        val listener = callback ?: return
+        callback = null
+        try {
+            context.getSystemService(TelephonyManager::class.java).unregisterTelephonyCallback(listener)
+        } catch (_: Exception) {
+        }
+    }
+
+    // ---- What the popup looks like -------------------------------------------
+
+    private fun Context.dp(value: Int): Int =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics).toInt()
+
+    private fun rounded(color: Int, radiusPx: Int) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = radiusPx.toFloat()
+    }
+
+    private fun buildView(context: Context, number: String): View = with(context) {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(Color.WHITE, dp(24))
+            elevation = dp(12).toFloat()
+            setPadding(dp(20), dp(18), dp(20), dp(18))
+        }
+
+        card.addView(TextView(this).apply {
+            text = "SCREENER AI"
+            setTextColor(0xFF1F4FD8.toInt())
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            letterSpacing = 0.08f
+        })
+        card.addView(TextView(this).apply {
+            text = number.ifBlank { "Hidden number" }
+            setTextColor(0xFF16181D.toInt())
+            textSize = 24f
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(4), 0, 0)
+        })
+        card.addView(TextView(this).apply {
+            text = "Not in your contacts"
+            setTextColor(0xFF6B7280.toInt())
+            textSize = 14f
+            setPadding(0, 0, 0, dp(14))
+        })
+
+        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        buttons.addView(TextView(this).apply {
+            text = "Send to AI"
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            background = rounded(0xFF1F4FD8.toInt(), dp(28))
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            setOnClickListener { sendToAi(context, number) }
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        buttons.addView(TextView(this).apply {
+            text = "Dismiss"
+            setTextColor(0xFF16181D.toInt())
+            textSize = 16f
+            gravity = Gravity.CENTER
+            background = rounded(0xFFF1F1EE.toInt(), dp(28))
+            setPadding(dp(20), dp(14), dp(20), dp(14))
+            setOnClickListener { hide(context) }
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            marginStart = dp(10)
+        })
+        card.addView(buttons)
+
+        // Outer frame gives the card side margins and room for its shadow.
+        LinearLayout(this).apply {
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            clipToPadding = false
+            addView(card, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+    }
+}

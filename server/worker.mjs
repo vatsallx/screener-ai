@@ -1,0 +1,72 @@
+// The hosted Screener AI server. Runs on Cloudflare Workers (free tier).
+//
+// It does the same job as the laptop server: keeps its own copy of each
+// screened call and gives the app a list. The Bolna key lives here as a
+// secret, never on the phone.
+//
+//   GET /api/calls        the list, newest first
+//   GET /api/calls/<id>   one call with its transcript
+//
+// Every request must carry the app's secret, so only your phone can read your calls.
+//
+// Settings (set with wrangler, see the README):
+//   BOLNA_API_KEY, APP_TOKEN   secrets
+//   BOLNA_AGENT_ID             plain setting
+//   CALLS                      the key-value store the calls are kept in
+
+import { bolnaClient, syncStore, listCalls } from "./shared.mjs";
+
+const json = (status, data) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+
+// Compare two strings without leaking how much of them matched.
+function same(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+let lastSync = 0;
+
+async function loadAndSync(env, force) {
+  const store = (await env.CALLS.get("store", "json")) || {};
+  if (force || Date.now() - lastSync > 5000) {
+    lastSync = Date.now();
+    const changed = await syncStore(bolnaClient(env.BOLNA_API_KEY), env.BOLNA_AGENT_ID, store);
+    if (changed) await env.CALLS.put("store", JSON.stringify(store));
+  }
+  return store;
+}
+
+export default {
+  async fetch(request, env) {
+    try {
+      const { pathname } = new URL(request.url);
+      if (!pathname.startsWith("/api/")) return new Response("Screener AI server", { status: 200 });
+
+      const given = (request.headers.get("Authorization") || "").replace(/^Bearer /, "");
+      if (!env.APP_TOKEN || !same(given, env.APP_TOKEN)) return json(401, { error: "Not allowed" });
+      if (request.method !== "GET") return json(405, { error: "Read only" });
+
+      if (pathname === "/api/calls") {
+        const store = await loadAndSync(env, false);
+        return json(200, { calls: listCalls(store).map(({ conversation, ...rest }) => rest) });
+      }
+
+      const one = pathname.match(/^\/api\/calls\/([0-9a-f-]{8,64})$/);
+      if (one) {
+        let store = (await env.CALLS.get("store", "json")) || {};
+        if (!store[one[1]] || !store[one[1]].ready) store = await loadAndSync(env, true);
+        return store[one[1]] ? json(200, store[one[1]]) : json(404, { error: "No such call" });
+      }
+
+      return json(404, { error: "Not found" });
+    } catch (e) {
+      return json(500, { error: String(e.message || e) });
+    }
+  },
+};
