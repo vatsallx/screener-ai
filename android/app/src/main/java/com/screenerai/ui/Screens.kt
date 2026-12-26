@@ -13,9 +13,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import android.content.Intent
 import android.net.Uri
@@ -35,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.screenerai.data.LiveCall
 import com.screenerai.data.ScreenedCall
 
 private val CardShape = RoundedCornerShape(16.dp)
@@ -69,6 +72,8 @@ private fun Message(text: String, action: String? = null, onAction: () -> Unit =
 fun CallListScreen(
     setupComplete: Boolean,
     onSetup: () -> Unit,
+    live: LiveCall?,
+    waitingForLive: Boolean,
     calls: List<ScreenedCall>?,
     error: String?,
     refreshing: Boolean,
@@ -100,6 +105,8 @@ fun CallListScreen(
                     )
                 }
             }
+            // Shown only while the AI is on a call, or just after "Send to AI".
+            if (live != null || waitingForLive) item(key = "live") { LiveCard(live) }
             when {
                 calls == null && error == null ->
                     item { Text("Loading", color = Muted, modifier = Modifier.padding(top = 40.dp)) }
@@ -130,6 +137,35 @@ fun CallListScreen(
                     }
                     items(onThatDay, key = { it.id }) { call -> CallRow(call) { onOpen(call) } }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The conversation the AI is having right now, growing line by line.
+ * Before the first line arrives it says so, so the user knows it is working:
+ * the first lines only show once the caller has finished their first sentence.
+ */
+@Composable
+private fun LiveCard(live: LiveCall?) {
+    Card {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(8.dp).background(Color(0xFFD92D20), CircleShape))
+                Text(
+                    "LIVE", color = Color(0xFFD92D20), fontSize = 12.sp, letterSpacing = 0.8.sp,
+                    fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp, end = 8.dp),
+                )
+                Text("The AI is talking to the caller", color = Muted, fontSize = 13.sp)
+            }
+            if (live == null || live.lines.isEmpty()) {
+                Text(
+                    "Waiting for the caller to speak. Lines appear here as they are said.",
+                    color = Muted, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 8.dp),
+                )
+            } else {
+                live.lines.forEach { line -> Bubble(line.message, line.fromCaller) }
             }
         }
     }
