@@ -21,7 +21,11 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
+import android.graphics.Outline
+import android.view.ViewOutlineProvider
+import android.widget.ImageView
 import android.widget.TextView
+import com.screenerai.R
 import com.screenerai.MainActivity
 import com.screenerai.data.LiveWatch
 
@@ -192,32 +196,59 @@ object CallPopup {
     }
 
     private fun buildView(context: Context, number: String): View = with(context) {
+        val brand = 0xFF5B4FE9.toInt()
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(Color.WHITE, dp(24))
-            elevation = dp(12).toFloat()
-            setPadding(dp(20), dp(18), dp(20), dp(18))
+            background = rounded(Color.WHITE, dp(28))
+            elevation = dp(16).toFloat()
+            setPadding(dp(20), dp(18), dp(20), dp(20))
         }
 
-        card.addView(TextView(this).apply {
-            text = "SCREENER AI"
-            setTextColor(0xFF1F4FD8.toInt())
-            textSize = 11f
+        // Logo and name, so it is clear which app is asking.
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(ImageView(this).apply {
+            setImageResource(R.mipmap.ic_launcher)
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, view.width * 0.28f)
+                }
+            }
+        }, LinearLayout.LayoutParams(dp(26), dp(26)))
+        header.addView(TextView(this).apply {
+            text = "Screener"
+            setTextColor(0xFF0B1024.toInt())
+            textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
-            letterSpacing = 0.08f
+            setPadding(dp(8), 0, 0, 0)
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(TextView(this).apply {
+            text = "Unknown caller"
+            setTextColor(0xFFA15C07.toInt())
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            background = rounded(0xFFFFF1D6.toInt(), dp(20))
+            setPadding(dp(10), dp(4), dp(10), dp(4))
         })
+        card.addView(header)
+
         card.addView(TextView(this).apply {
             text = number.ifBlank { "Hidden number" }
-            setTextColor(0xFF16181D.toInt())
-            textSize = 24f
+            setTextColor(0xFF0B1024.toInt())
+            textSize = 28f
             typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, dp(4), 0, 0)
+            letterSpacing = -0.01f
+            setPadding(0, dp(14), 0, 0)
         })
         card.addView(TextView(this).apply {
-            text = "Not in your contacts"
-            setTextColor(0xFF6B7280.toInt())
+            text = "Not in your contacts. Let the AI find out who it is and what they want."
+            setTextColor(0xFF6B7285.toInt())
             textSize = 14f
-            setPadding(0, 0, 0, dp(14))
+            setLineSpacing(dp(2).toFloat(), 1f)
+            setPadding(0, dp(2), 0, dp(16))
         })
 
         val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -227,17 +258,20 @@ object CallPopup {
             textSize = 16f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            background = rounded(0xFF1F4FD8.toInt(), dp(28))
-            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF4338CA.toInt(), brand, 0xFF9B5CF6.toInt())
+            ).apply { cornerRadius = dp(18).toFloat() }
+            setPadding(dp(16), dp(16), dp(16), dp(16))
             setOnClickListener { sendToAi(context, number) }
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         buttons.addView(TextView(this).apply {
-            text = "Dismiss"
-            setTextColor(0xFF16181D.toInt())
+            text = "Not now"
+            setTextColor(0xFF3A4157.toInt())
             textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            background = rounded(0xFFF1F1EE.toInt(), dp(28))
-            setPadding(dp(20), dp(14), dp(20), dp(14))
+            background = rounded(0xFFF1F2F6.toInt(), dp(18))
+            setPadding(dp(20), dp(16), dp(20), dp(16))
             setOnClickListener { hide(context) }
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             marginStart = dp(10)
@@ -246,7 +280,7 @@ object CallPopup {
 
         // Outer frame gives the card side margins and room for its shadow.
         LinearLayout(this).apply {
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            setPadding(dp(16), dp(20), dp(16), dp(24))
             clipToPadding = false
             addView(card, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         }

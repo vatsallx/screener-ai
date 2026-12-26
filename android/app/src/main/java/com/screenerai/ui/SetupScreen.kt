@@ -9,7 +9,15 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -68,18 +76,27 @@ fun SetupScreen(resumeTick: Int, onBack: () -> Unit, padding: PaddingValues) {
     val askPhone = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
 
     Column(Modifier.fillMaxSize().padding(padding)) {
-        TextButton(onClick = onBack, modifier = Modifier.padding(start = 4.dp, top = 4.dp)) { Text("‹  All calls") }
+        BackBar("Calls", onBack)
         LazyColumn(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                Text("Setup", fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                Text("Four switches on this phone, then call forwarding.", color = Muted, fontSize = 15.sp)
+                val done = listOf(status.screening, status.popup, status.phone, status.notify).count { it }
+                Text("Setup", fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
+                Text(
+                    if (status.complete) "All four switches are on. Call forwarding is the last step."
+                    else "$done of 4 switches are on. Then call forwarding.",
+                    color = Muted, fontSize = 15.sp,
+                )
+                // A bar that fills as the switches are turned on.
+                Box(Modifier.padding(top = 12.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(BrandSoft)) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(done / 4f).background(if (status.complete) Good else Brand))
+                }
             }
             item {
                 Step(
-                    title = "1. Spot unknown callers",
+                    title = "Spot unknown callers",
                     body = "Lets Android tell Screener AI when a number that is not in your contacts calls.",
                     done = status.screening,
                     action = "Allow",
@@ -92,7 +109,7 @@ fun SetupScreen(resumeTick: Int, onBack: () -> Unit, padding: PaddingValues) {
             }
             item {
                 Step(
-                    title = "2. Show the popup over a call",
+                    title = "Show the popup over a call",
                     body = "Lets the \"Send to AI\" button appear on top of the incoming call screen.",
                     done = status.popup,
                     action = "Open settings",
@@ -104,7 +121,7 @@ fun SetupScreen(resumeTick: Int, onBack: () -> Unit, padding: PaddingValues) {
             }
             item {
                 Step(
-                    title = "3. End the call for you",
+                    title = "End the call for you",
                     body = "Lets Screener AI hang up the ringing call when you tap \"Send to AI\".",
                     done = status.phone,
                     action = "Allow",
@@ -114,7 +131,7 @@ fun SetupScreen(resumeTick: Int, onBack: () -> Unit, padding: PaddingValues) {
             }
             item {
                 Step(
-                    title = "4. Tell you the result",
+                    title = "Tell you the result",
                     body = "Sends a notification with who rang and what they wanted, once the AI has taken the message.",
                     done = status.notify,
                     action = "Allow",
@@ -124,7 +141,7 @@ fun SetupScreen(resumeTick: Int, onBack: () -> Unit, padding: PaddingValues) {
             }
             item {
                 Panel {
-                    Text("5. Call forwarding", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                    Text("Call forwarding", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
                     Text(
                         "Tells your mobile network to send callers to the AI when you are busy or do not answer. " +
                             "Each button opens your dialer with a code typed in. Press call to confirm.",
@@ -162,13 +179,8 @@ fun SetupScreen(resumeTick: Int, onBack: () -> Unit, padding: PaddingValues) {
 
 @Composable
 private fun Panel(content: @Composable () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, Line),
-    ) {
-        Column(Modifier.padding(16.dp)) { content() }
+    Surface(modifier = Modifier.fillMaxWidth().softShadow(), shape = RoundedCornerShape(20.dp), color = Color.White) {
+        Column(Modifier.padding(18.dp)) { content() }
     }
 }
 
@@ -176,19 +188,23 @@ private fun Panel(content: @Composable () -> Unit) {
 private fun Step(title: String, body: String, done: Boolean, action: String, onAction: () -> Unit) {
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            // A green tick once the switch is on; an empty ring until then.
+            Box(
+                Modifier.size(26.dp).background(if (done) Good else Color.Transparent, CircleShape)
+                    .border(2.dp, if (done) Good else Line, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (done) Icon(Glyph.Check, contentDescription = "On", tint = Color.White, modifier = Modifier.size(16.dp))
+            }
             Text(
-                title, fontWeight = FontWeight.SemiBold, fontSize = 17.sp,
-                color = if (done) Muted else Ink, modifier = Modifier.weight(1f),
+                title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp,
+                color = if (done) Body else Ink, modifier = Modifier.weight(1f).padding(start = 12.dp),
             )
-            Text(
-                if (done) "✓ On" else "Off",
-                color = if (done) Color(0xFF067647) else Color(0xFFB42318),
-                fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
-            )
+            if (done) Text("On", color = Good, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         }
         // Once a step is on, it shrinks to one line so the eye goes to what is left.
         if (!done) {
-            Text(body, color = Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 2.dp))
+            Text(body, color = Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 8.dp))
             Button(onClick = onAction, modifier = Modifier.padding(top = 12.dp)) { Text(action) }
         }
     }
