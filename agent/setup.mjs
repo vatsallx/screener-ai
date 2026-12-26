@@ -1,5 +1,5 @@
 // Creates or updates the Screener AI voice agent on Bolna, and the questions
-// Bolna answers after each call (caller name, purpose, verdict).
+// Bolna answers after each call (caller name, purpose, summary, verdict, priority).
 //
 // Run from the repo root:  node agent/setup.mjs
 // Needs BOLNA_API_KEY in .env. Writes BOLNA_AGENT_ID back into .env.
@@ -53,24 +53,25 @@ const WELCOME = "Hi, this is an AI assistant taking a message. Who's calling, an
 //
 // Normally Bolna talks to OpenAI itself. For the live transcript, Bolna is
 // told to use a "custom" model instead, at our own server's address
-// (LIVE_LLM_URL in .env). Our server passes each question on to the same
-// OpenAI model and keeps a copy of the lines, which is what the app shows live.
-// The replies come from the same model either way, so the assistant should
-// sound the same. Leave LIVE_LLM_URL empty to go back to the normal set-up.
+// (LIVE_LLM_URL in .env). Our server passes each question on to a model we
+// choose (LIVE_LLM_MODEL) and keeps a copy of the lines, which is what the app
+// shows live. Leave LIVE_LLM_URL empty to go back to the normal set-up.
 //
 // Bolna must also be given the secret our server expects (LLM_PROXY_TOKEN).
-// That is done once in Bolna's dashboard, not here: see the README.
-const MODEL = "gpt-4.1-mini";
+// That is registered once with Bolna, not here: see the README.
 const llmConfig = env.LIVE_LLM_URL
   ? {
       provider: "custom",
-      model: MODEL,
+      model: env.LIVE_LLM_MODEL,
       base_url: env.LIVE_LLM_URL.replace(/\/+$/, ""),
       family: env.LIVE_LLM_FAMILY || "openai",
       max_tokens: 100,
       temperature: 0.2,
     }
-  : { provider: "openai", model: MODEL, max_tokens: 100, temperature: 0.2 };
+  : // temperature must be 1 on this model family. reasoning_effort "none" means the model
+    // answers straight away, which keeps the silence before each reply short.
+    { provider: "openai", model: "gpt-5.4-mini", max_tokens: 100, temperature: 1, reasoning_effort: "none", verbosity: "low" };
+if (env.LIVE_LLM_URL && !env.LIVE_LLM_MODEL) throw new Error("LIVE_LLM_URL is set but LIVE_LLM_MODEL is not");
 console.log(env.LIVE_LLM_URL ? "Language model: through our server (live transcript on)" : "Language model: OpenAI direct (live transcript off)");
 
 const agentBody = {
@@ -97,8 +98,9 @@ const agentBody = {
             language: "hi",
             stream: true,
             // How long the caller must be quiet before the agent treats them as
-            // finished. 400 was cutting people off mid thought.
-            endpointing: 800,
+            // finished, in thousandths of a second. 400 cut people off mid thought,
+            // and 800 still jumped in between a caller's name and their reason.
+            endpointing: 1000,
             hinglish_mode: true,
             context:
               "A phone call in India answered by an assistant that takes a message. Callers say their name, " +
@@ -144,6 +146,8 @@ const agentBody = {
 // ---- Questions answered after each call ------------------------------------
 
 const CATEGORY = "Screening";
+// The model that reads the finished transcript and answers the questions below.
+const EXTRACTION_MODEL = "gpt-5.4-mini";
 const extractions = [
   {
     name: "Caller Name",
@@ -218,9 +222,18 @@ for (const e of extractions) {
     await bolna("PUT", `/dispositions/${found.id}`, e);
     console.log(`Updated extraction: ${e.name}`);
   } else {
-    await bolna("POST", "/dispositions/", { ...e, agent_id: agentId, category: CATEGORY });
+    // A new group of questions takes its model from the first question created in it.
+    await bolna("POST", "/dispositions/", { ...e, agent_id: agentId, category: CATEGORY, model: EXTRACTION_MODEL });
     console.log(`Created extraction: ${e.name}`);
   }
+}
+// The model belongs to the group of questions, not to each question. Make sure
+// an existing group is on the current model too.
+const after = await bolna("GET", `/dispositions/?agent_id=${agentId}`);
+const group = (after.agent_dispositions || []).find((d) => d.category === CATEGORY);
+if (group && group.category_id && group.model !== EXTRACTION_MODEL) {
+  await bolna("PATCH", `/extraction-categories/${group.category_id}`, { model: EXTRACTION_MODEL });
+  console.log(`Moved the after-call questions to ${EXTRACTION_MODEL}`);
 }
 // ---- Answer the virtual number with this agent --------------------------------
 

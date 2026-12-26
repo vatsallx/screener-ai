@@ -21,3 +21,4 @@ Measured on a Google Pixel 8a (Android 17) on Airtel. Small sample: treat these 
 ## Notes
 - The first real caller gave her name and said she just wanted to talk. The verdict rule treated "no reason given" as unsure. The rule now counts a named caller with nothing to sell as personal. The written check has a case for this.
 - Not measured yet: how long the caller waits in silence between the call being cut and the AI speaking, as heard on the caller's phone.
+- 26 Dec 2026: the after-call questions moved from GPT-4.1 mini (retired by Bolna on 31 Dec 2026) to GPT-5.4 mini. The written check was re-run on the new model: 8 of 8 verdicts, 7 of 7 priorities. Cost per call on the new models is not measured yet.

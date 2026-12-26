@@ -25,9 +25,15 @@ export function toCall(x) {
   return {
     id: x.id,
     createdAt: x.created_at ?? null,
+    // Bumped when the shape of a saved call changes, so older copies are fetched again.
+    v: 2,
     source: viaPhone ? "phone" : "web",
     // On a forwarded phone call this is the person who rang. Web test calls have none.
     callerNumber: viaPhone ? tel.from_number ?? null : null,
+    // True when Bolna kept an audio recording. The address itself stays on the
+    // server (recordingSource), because fetching it needs the Bolna key.
+    hasRecording: Boolean(tel.recording_url),
+    recordingSource: tel.recording_url ?? null,
     callerName: pick("Caller Name", "subjective"),
     purpose: pick("Purpose", "subjective"),
     verdict: pick("Verdict", "objective") || (finished ? "unsure" : null),
@@ -71,7 +77,10 @@ export async function syncStore(bolna, agentId, store, limit = 40) {
   let changed = false;
   let fetched = 0;
   for (const row of list.json.data || []) {
-    if (store[row.id] && store[row.id].ready) continue;
+    // Skip calls we already have in full. Calls saved before recordings were
+    // added are fetched once more to pick up their recording.
+    const have = store[row.id];
+    if (have && have.ready && have.v === 2) continue;
     if (fetched++ >= limit) break;
     const full = await bolna("GET", `/executions/${row.id}`);
     if (full.status !== 200) continue;
@@ -82,8 +91,15 @@ export async function syncStore(bolna, agentId, store, limit = 40) {
 }
 
 // Newest first, leaving out calls that never connected.
-export function listCalls(store) {
+// What the app is allowed to see of a call: everything except where the recording lives.
+export function forApp({ recordingSource, ...call }) {
+  return call;
+}
+
+// Newest first, leaving out calls that never connected and any call that has
+// been hidden (our own scripted test calls are hidden as they are made).
+export function listCalls(store, hidden = []) {
   return Object.values(store)
-    .filter((c) => (c.durationSeconds || 0) > 0)
+    .filter((c) => (c.durationSeconds || 0) > 0 && !hidden.includes(c.id))
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 }

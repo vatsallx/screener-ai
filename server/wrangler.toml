@@ -1,20 +1,22 @@
 # Settings for the hosted server on Cloudflare Workers.
-# Deploy from the repo root:  npx wrangler deploy --config server/wrangler.toml
+# This is the template. Copy it to wrangler.local.toml, fill in the two values
+# marked PUT_YOUR, then from this folder run:
+#   npx wrangler deploy --config wrangler.local.toml
 name = "screener-ai"
 main = "worker.mjs"
 compatibility_date = "2026-12-01"
 workers_dev = true
 
 [vars]
-BOLNA_AGENT_ID = "802f8575-222c-4b62-bd4e-a8cea774fc21"
+BOLNA_AGENT_ID = "PUT_YOUR_BOLNA_AGENT_ID_HERE"
 # Live transcript: where the real language model lives, and which model to ask
 # for. Any service that speaks the OpenAI protocol works. Neither is a secret.
-UPSTREAM_BASE_URL = "https://api.openai.com/v1"
-UPSTREAM_MODEL = "gpt-4.1-mini"
+UPSTREAM_BASE_URL = "https://api.groq.com/openai/v1"
+UPSTREAM_MODEL = "qwen/qwen3.8-27b"
 
 [[kv_namespaces]]
 binding = "CALLS"
-id = "ab6f3a7991084e2eb79352cc267045a2"
+id = "PUT_YOUR_KV_NAMESPACE_ID_HERE"
 
 # ---- Live transcript ----------------------------------------------------------
 # The voice platform is pointed at this server as if it were the language model.

@@ -6,6 +6,8 @@
 //
 //   GET /api/calls        the list, newest first
 //   GET /api/calls/<id>   one call with its transcript
+//   GET /api/calls/<id>/recording      the call's audio
+//   POST /api/calls/<id>/hide or /show  take a call off the list, or put it back
 //   GET /api/live         the call the AI is on right now, line by line
 //
 // Every request must carry the app's secret, so only your phone can read your calls.
@@ -31,7 +33,7 @@
 //   LIVE                       the small store the live conversation is kept in
 
 import { DurableObject } from "cloudflare:workers";
-import { bolnaClient, syncStore, listCalls } from "./shared.mjs";
+import { bolnaClient, syncStore, listCalls, forApp } from "./shared.mjs";
 import { linesFrom, hear, reply, view, replyCollector } from "./live.mjs";
 
 const json = (status, data) =>
@@ -207,21 +209,45 @@ export default {
 
       const given = (request.headers.get("Authorization") || "").replace(/^Bearer /, "");
       if (!env.APP_TOKEN || !same(given, env.APP_TOKEN)) return json(401, { error: "Not allowed" });
-      if (request.method !== "GET") return json(405, { error: "Read only" });
+      // Hide a call from the list, or show it again. Nothing is deleted.
+      const toggle = pathname.match(/^\/api\/calls\/([0-9a-f-]{8,64})\/(hide|show)$/);
+      if (request.method === "POST" && toggle) {
+        const hidden = new Set((await env.CALLS.get("hidden", "json")) || []);
+        if (toggle[2] === "hide") hidden.add(toggle[1]);
+        else hidden.delete(toggle[1]);
+        await env.CALLS.put("hidden", JSON.stringify([...hidden]));
+        return json(200, { hidden: hidden.size });
+      }
+      if (request.method !== "GET") return json(405, { error: "Not allowed" });
 
       // The call the AI is on right now. Read every second by the app while it waits.
       if (pathname === "/api/live") return json(200, await liveStore(env).read());
 
       if (pathname === "/api/calls") {
         const store = await loadAndSync(env, false);
-        return json(200, { calls: listCalls(store).map(({ conversation, ...rest }) => rest) });
+        return json(200, { calls: listCalls(store).map(({ conversation, ...rest }) => forApp(rest)) });
       }
 
       const one = pathname.match(/^\/api\/calls\/([0-9a-f-]{8,64})$/);
       if (one) {
         let store = (await env.CALLS.get("store", "json")) || {};
         if (!store[one[1]] || !store[one[1]].ready) store = await loadAndSync(env, true);
-        return store[one[1]] ? json(200, store[one[1]]) : json(404, { error: "No such call" });
+        return store[one[1]] ? json(200, forApp(store[one[1]])) : json(404, { error: "No such call" });
+      }
+
+      // The recording of one call. Bolna only hands it over with the Bolna key,
+      // so the server fetches it and passes the audio straight through.
+      const audio = pathname.match(/^\/api\/calls\/([0-9a-f-]{8,64})\/recording$/);
+      if (audio) {
+        const store = (await env.CALLS.get("store", "json")) || {};
+        const source = store[audio[1]]?.recordingSource;
+        if (!source || !source.startsWith("https://api.bolna.ai/")) return json(404, { error: "No recording for this call" });
+        const upstream = await fetch(source, { headers: { Authorization: `Bearer ${env.BOLNA_API_KEY}` } });
+        if (!upstream.ok) return json(502, { error: "Recording not available" });
+        return new Response(upstream.body, {
+          status: 200,
+          headers: { "Content-Type": upstream.headers.get("Content-Type") || "audio/mpeg", "Cache-Control": "private, max-age=3600" },
+        });
       }
 
       return json(404, { error: "Not found" });

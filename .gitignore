@@ -43,3 +43,9 @@ SHOTLIST.md
 
 # Private notes
 PREP_NOTES.md
+
+# Claude Code working folders
+.claude/
+
+# Your own Cloudflare settings (account specific)
+server/wrangler.local.toml

@@ -22,7 +22,7 @@ Each entry: the question, the options, what we picked, why, and what we gave up.
 - **Gave up:** nobody else can install it from a store.
 
 ### 4. Voice agent platform
-- **Options:** build speech to text, a language model and text to speech ourselves (the 2024 approach, on Exotel); or use a hosted voice agent platform.
+- **Options:** build speech to text, a language model and text to speech ourselves (the 2024 approach); or use a hosted voice agent platform.
 - **Picked:** Bolna, hosted, with an Indian number.
 - **Why:** it handles Hindi, English and mixed speech, rents Indian numbers, and keeps a record of each finished call (transcript, cost, and the answers to our questions) that our server can fetch.
 - **Gave up:** less control over the voice pipeline, and a per-minute price set by the platform.
@@ -35,10 +35,11 @@ Each entry: the question, the options, what we picked, why, and what we gave up.
 
 ### 6. Which voice models, and how the verdict is decided
 - **Options for the voice:** Sarvam (built for Hindi mixed with English, cheapest tier), Azure (what the 2024 version used, clear but more robotic), ElevenLabs (most natural, higher tier).
-- **Picked:** ElevenLabs for speaking, Sarvam for listening, and a small OpenAI model (gpt-4.1-mini) to write the replies.
+- **Picked:** ElevenLabs for speaking, Sarvam for listening, and a small OpenAI model to write the replies (gpt-4.1-mini at first, GPT-5.4 mini since 26 Dec 2026).
+- **Model change, 26 Dec 2026:** Bolna retires gpt-4.1-mini on 31 Dec 2026. Both the replies and the after-call questions moved to GPT-5.4 mini, the model Bolna recommends for voice, set to answer without a reasoning pause. Bolna also offered an automatic rewrite of the assistant's instructions for its Gemma 4 model. We read it and did not use it: it was several times longer and asked for fuller sentences, and this assistant's whole job is to be brief.
 - **Why:** the voice is the first thing a caller, or someone watching the demo, notices. Sarvam stays for listening because callers in India switch between Hindi and English mid sentence.
-- **Gave up:** cost. One higher tier model moves the whole agent from about 4 US cents a minute to about 6.
-- **Turn taking:** the agent waits for 0.8 seconds of quiet before replying. At 0.4 it cut callers off mid thought.
+- **Gave up:** cost. The higher tier voice moves the whole agent from about 4 US cents a minute to about 6. Bolna charges in 30 second blocks, so every call so far, at 15 to 27 seconds, has cost a flat 3 cents. Bolna's own figure for what such a call uses is under 2 cents.
+- **Turn taking:** the agent waits for 1 second of quiet before replying. At 0.4 it cut callers off mid thought, and at 0.8 it still jumped in between a caller's name and their reason.
 - **Verdict:** decided after the call, not during it. Bolna reads the finished transcript and answers five fixed questions: caller name, purpose, a two line summary, a verdict chosen from five allowed answers (spam, sales, delivery, personal, unsure), and a priority (high, medium, low).
 - **Why after the call:** the agent's only job on the call is to be short and polite. Judging the caller is a separate step, so the agent never tells someone they are spam.
 - **Call limits:** one follow up question at most, ask "are you still there?" after 7 seconds of silence and hang up after 12, hard stop at 60 seconds. The assistant is told to aim for under 45.
@@ -51,52 +52,9 @@ Each entry: the question, the options, what we picked, why, and what we gave up.
 
 ### 8. How results reach the app
 - **Options:** the app asks Bolna directly (the Bolna key would sit on the phone); Bolna pushes each finished call to us; or a small server of our own fetches finished calls from Bolna and keeps a copy.
-- **Picked:** our own small server, hosted on Cloudflare Workers' free tier. The app sends a private secret with every request, and the server refuses anyone without it.
+- **Picked:** our own small server, hosted on Cloudflare Workers' free tier. The app sends a private secret with every request for call data, and the server refuses any such request without it.
 - **Why:** the Bolna key stays off the phone, the app keeps its history even if Bolna drops old calls, and it costs nothing.
 - **Gave up:** calls appear when the app asks (open or pull to refresh), not pushed the instant a call ends. One secret is shared by every copy of the app, which is fine for one user and would need real sign in for many.
-
-### 11. Priority, and telling the user the result
-- **Options:** show only the kind of call (spam, sales, delivery, personal); or also rate how soon the user needs to know, and notify them.
-- **Picked:** the AI rates each call high, medium or low. High shows a red "Urgent" tag and a notification with sound. Medium is a normal notification. Low (spam, sales) arrives silently.
-- **Why:** after "Send to AI" the user otherwise hears nothing. Priority is judged by what the caller needs, not how urgent they claim to be, because scam callers always claim urgency. A rider waiting at the gate counts as high.
-- **Gave up:** the notification waits inside the app for up to three minutes. If Android closes the app in that time, nothing is shown and the call is just in the list.
-
-### 12. Live transcript and steering the AI mid call
-- **Options:** show the conversation live and let the user tell the AI what to ask; or show the result when the call ends.
-- **Picked:** result when the call ends, plus a "Call back" button.
-- **Why:** Bolna's documentation lists no way to read or steer a call while it is running. A screened call lasts about 30 seconds, so the result arrives almost as fast.
-- **Gave up:** stepping in while the caller is still on the line. This would need our own voice pipeline in place of Bolna.
-
-### 13. Live transcript, by sitting in the language model's seat
-- **Status:** built on the `live-transcript` branch and checked on a laptop with a pretend language model. Not yet tried on a real call. This entry replaces the "result when the call ends" half of entry 12 only if the real call test passes; steering the AI mid call is still not possible.
-- **What changed since entry 12:** Bolna still gives no way to read a running call. But it lets an agent use a "custom" language model: any web address that speaks OpenAI's protocol. Every time the caller finishes a sentence, Bolna sends that address the whole conversation so far and asks for the AI's next line.
-- **Options:** build our own voice pipeline; or give Bolna our own server's address as the language model, have the server pass each question to the real model and hand the answer straight back, and keep a copy of the lines as they pass.
-- **Picked:** our server in the language model's seat. The app shows a "Live" card on top of the call list and asks the server for new lines once a second, only while the app is on screen and a call is expected or under way. After "Send to AI" the app opens itself so the card is in view.
-- **Why:** it needs no new service and no new spending. The replies still come from the same model (gpt-4.1-mini), so the assistant should sound the same.
-- **Where the lines are kept:** in a Durable Object (one small single-copy program with its own SQLite database, on Cloudflare's free plan), not in the key-value store the finished calls use. The key-value store can be up to a minute behind after a write and allows one write a second to the same key on the free plan; a live transcript needs a read to see the write just before it.
-- **Gave up:**
-  - Every reply now makes one extra hop through our server. On a laptop the hop added about 13 thousandths of a second before the first word; the real figure, over the internet, is not measured yet. If the AI is slower or sounds worse in Hindi or English, this is dropped.
-  - A second bill and a second key: the language model is now paid for on our own OpenAI account instead of being inside Bolna's per-minute price. Whether Bolna's price falls to match is not confirmed. **This is new spending and needs a yes before it is switched on.**
-  - The AI's opening line and the caller's first sentence only appear together, once the caller has finished that first sentence, because that is the first time Bolna asks the model anything.
-  - The server cannot tell the moment a call ends. The card stays for up to 45 seconds after the last line.
-  - Only one live call is kept at a time, and it is replaced by the next. Fine for one person.
-  - The words on screen are what the model wrote. If the caller talks over the AI, the line is shortened to what was actually spoken only when the next line arrives.
-
-## Tested on the phone
-
-Google Pixel 8a, Android 17 (API level 37), security patch October 2026. Carrier: Airtel. Tested 25 Dec 2026.
-
-| What | Result |
-|---|---|
-| Popup over an incoming call, phone unlocked | Works |
-| Popup with the phone locked and the screen off | Works |
-| "Send to AI" ends the ringing call | Works. Android's end call function returned true. |
-| Airtel forwards the ended call to the virtual number | Works. The AI answered, and the caller's own number came through. |
-| Result notification after "Send to AI" | Works. Arrived about 40 seconds after the call began. |
-| Urgent call: notification with sound and red "Urgent" tag | Works. A caller who said it was urgent was rated high. |
-| English opening, then replies in the caller's language | Works. The AI switched to Hindi on the caller's first Hindi sentence. |
-| Caller speaks over the AI mid sentence | Works. The AI stopped talking both times. |
-| Caller speaks over the opening line | Does not interrupt. Bolna plays the opening line to the end. |
 
 ### 9. How the popup is shown
 - **Options:** draw our own small window over the call screen ("display over other apps"), as in 2024; or use Android's full screen call notification, which from Android 14 is only given by default to calling and alarm apps.
@@ -109,3 +67,52 @@ Google Pixel 8a, Android 17 (API level 37), security patch October 2026. Carrier
 - **Picked:** "end call". It still works on Android 17.
 - **Why:** rejecting before the ring would mean the user never sees the call, which is automatic screening, not a choice.
 - **Gave up:** certainty. A deprecated function can be removed in a later Android version.
+
+### 11. Priority, and telling the user the result
+- **Options:** show only the kind of call (spam, sales, delivery, personal); or also rate how soon the user needs to know, and notify them.
+- **Picked:** the AI rates each call high, medium or low. High shows a red "Urgent" tag in the app and a notification that pops up on screen with sound. Medium is an ordinary notification. Low (spam, sales) arrives silently.
+- **Why:** after "Send to AI" the user otherwise hears nothing. Priority is judged by what the caller needs, not how urgent they claim to be, because scam callers always claim urgency. A rider waiting at the gate counts as high.
+- **Gave up:** the notification waits inside the app for up to three minutes. If Android closes the app in that time, nothing is shown and the call is just in the list.
+
+### 12. Live transcript and steering the AI mid call
+- **Options:** show the conversation live and let the user tell the AI what to ask; or show the result when the call ends.
+- **Picked:** result when the call ends, plus a "Call back" button.
+- **Why:** Bolna shows a live transcript for browser test calls only. For a forwarded phone call its documentation lists no way to read or steer the call while it is running. A screened call lasts 15 to 27 seconds, so the result arrives almost as fast.
+- **Gave up:** stepping in while the caller is still on the line. This would need our own voice pipeline in place of Bolna.
+
+### 13. Playing back the recording
+- **Options:** transcript only; or let the user hear the call.
+- **Picked:** a play button on each call. The audio passes through our server.
+- **Why:** a transcript can mishear a name or miss a tone of voice. Bolna already keeps a recording of every call at no extra charge. Fetching it needs the Bolna key, which must stay off the phone, so the server fetches it and hands the audio on.
+- **Gave up:** nothing in money. The recording lives on Bolna, so it lasts only as long as Bolna keeps it.
+
+### 14. Live transcript, by sitting in the language model's seat
+- **Status:** on the `live-transcript` branch only. Checked on a laptop with a pretend language model. This entry replaces the "result when the call ends" half of entry 12 only if it holds up on real calls; steering the AI mid call is still not possible.
+- **What changed since entry 12:** Bolna still gives no way to read a running phone call. But it lets an agent use a "custom" language model: any web address that speaks OpenAI's protocol. Every time the caller finishes a sentence, Bolna sends that address the whole conversation so far and asks for the AI's next line.
+- **Options:** build our own voice pipeline; or give Bolna our own server's address as the language model, have the server pass each question to a real model and hand the answer straight back, and keep a copy of the lines as they pass.
+- **Picked:** our server in the language model's seat. The app shows a "Live" card on top of the call list and asks the server for new lines once a second, only while the app is on screen and a call is expected or under way. After "Send to AI" the app opens itself so the card is in view.
+- **Which model answers:** with a custom model Bolna no longer supplies the model, so we must. Picked Qwen 3.8 (27B) on Groq's free tier, so there is no new bill. Three free models were tried with the assistant's real instructions: this one gave its first word in about 0.2 seconds, replied correctly in Hindi and English, and kept the privacy rules. One alternative repeated a name the caller had said, which the rules forbid; another returned nothing in Hindi.
+- **Where the lines are kept:** in a Durable Object (one small single-copy program with its own database, on Cloudflare's free plan), not in the key-value store the finished calls use. The key-value store can be up to a minute behind after a write, which is too slow for a live view.
+- **Gave up:**
+  - The replies now come from a different model than on `main` (Qwen instead of GPT-5.4 mini). If the AI sounds worse in Hindi or English, this is dropped.
+  - Every reply makes one extra hop through our server. On a laptop the hop added about 13 thousandths of a second; the real figure is in `NUMBERS.md` once measured.
+  - A free tier has limits on requests per minute and per day. Fine for one person; not for many.
+  - The AI's opening line and the caller's first sentence only appear together, once the caller has finished that first sentence, because that is the first time Bolna asks the model anything.
+  - The server cannot tell the moment a call ends. The card stays for up to 45 seconds after the last line.
+  - Only one live call is kept at a time, and it is replaced by the next.
+
+## Tested on the phone
+
+Google Pixel 8a, Android 17 (API level 37), security patch October 2026. Carrier: Airtel. Tested 25 Dec 2026.
+
+| What | Result |
+|---|---|
+| Popup over an incoming call, phone unlocked | Works |
+| Popup with the phone locked and the screen off | Works |
+| "Send to AI" ends the ringing call | Works. Android's end call function returned true. |
+| Airtel forwards the ended call to the virtual number | Works. The AI answered, and the caller's own number came through. |
+| Result notification after "Send to AI" | Works. Arrived about 40 seconds after the call began. |
+| Urgent call: pop up notification with sound, and a red "Urgent" tag in the app | Works. A caller who said it was urgent was rated high. |
+| English opening, then replies in the caller's language | Works. The AI switched to Hindi on the caller's first Hindi sentence. |
+| Caller speaks over the AI mid sentence | Works. The AI stopped talking both times. |
+| Caller speaks over the opening line | Does not interrupt. Bolna plays the opening line to the end. |

@@ -1,9 +1,9 @@
 // Checks the verdict logic without placing any calls.
-// Sends five written transcripts to Bolna's "test extractions" endpoint and
+// Sends eight written transcripts to Bolna's "test extractions" endpoint and
 // compares the verdict that comes back with the one we expect.
 //
 // Run from the repo root:  node tests/verdict-dryrun.mjs
-// The real test is the five spoken calls on the web call page. This is the quick check.
+// The spoken version is tests/scripted-calls.mjs. This is the quick check.
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -51,13 +51,24 @@ assistant: Hey, are you still there` },
 ];
 
 let right = 0;
+let skipped = 0;
 for (const c of cases) {
-  const res = await fetch(`https://api.bolna.ai/v2/agent/${env.BOLNA_AGENT_ID}/dispositions/test`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${env.BOLNA_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ transcript: c.transcript }),
-  });
-  const json = await res.json();
+  // Bolna's test service is sometimes slow. Give each conversation 45 seconds, and three tries.
+  let res, json;
+  for (let attempt = 1; attempt <= 3 && !json; attempt++) {
+    try {
+      res = await fetch(`https://api.bolna.ai/v2/agent/${env.BOLNA_AGENT_ID}/dispositions/test`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${env.BOLNA_API_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ transcript: c.transcript }),
+        signal: AbortSignal.timeout(45_000),
+      });
+      json = await res.json();
+    } catch (e) {
+      console.log(`      ${c.id}: no answer on try ${attempt} (${e.name})`);
+    }
+  }
+  if (!json) { console.log(`SKIP  ${c.id.padEnd(15)} Bolna did not answer`); skipped++; continue; }
   const s = (json.extracted_data || json).Screening || {};
   const verdict = s.Verdict?.objective ?? null;
   const priority = s.Priority?.objective ?? null;
@@ -70,5 +81,5 @@ for (const c of cases) {
   console.log(`      purpose: ${s.Purpose?.subjective}`);
   if (!res.ok || !verdict) console.log("      raw:", JSON.stringify(json).slice(0, 400));
 }
-console.log(`\n${right} of ${cases.length} verdicts correct`);
+console.log(`\n${right} of ${cases.length - skipped} verdicts correct` + (skipped ? ` (${skipped} skipped: no answer from Bolna)` : ""));
 console.log(`${priorityRight} of ${priorityCases} priorities correct`);

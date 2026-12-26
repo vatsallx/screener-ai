@@ -95,9 +95,9 @@ To try the assistant from a browser without a phone call, run `node server/serve
 
 While the AI is talking, the app can show the conversation line by line. The voice platform is told that this project's server is its language model; the server passes each question to the real model, hands the answer straight back, and keeps a copy of the lines. It is checked on a laptop (`node tests/live-proxy.mjs`) and not yet on a real call. It needs your own OpenAI key, which is billed separately from Bolna.
 
-1. From `server/`: `npx wrangler secret put LLM_PROXY_TOKEN` (make up a long random string) and `npx wrangler secret put UPSTREAM_API_KEY` (your OpenAI key), then `npx wrangler deploy`.
-2. In Bolna's dashboard: Settings, Integrations, LLM, Custom LLM, Add model. Model name `gpt-4.1-mini`, endpoint URL your server's address followed by `/llm/v1`, API key the `LLM_PROXY_TOKEN` you made up.
-3. Put the same endpoint URL in `.env` as `LIVE_LLM_URL` and run `node agent/setup.mjs`.
+1. From `server/`: `npx wrangler secret put LLM_PROXY_TOKEN` (make up a long random string) and `npx wrangler secret put UPSTREAM_API_KEY` (a key for the model provider; `wrangler.toml` points at Groq, which has a free tier), then deploy.
+2. In Bolna's dashboard: Settings, Integrations, LLM, Custom LLM, Add model. Model name the same as `UPSTREAM_MODEL` in `wrangler.toml`, endpoint URL your server's address followed by `/llm/v1`, API key the `LLM_PROXY_TOKEN` you made up.
+3. Put the same endpoint URL in `.env` as `LIVE_LLM_URL`, the model name as `LIVE_LLM_MODEL`, and run `node agent/setup.mjs`.
 4. Rebuild and install the app. To switch it off again, empty `LIVE_LLM_URL` and run `node agent/setup.mjs`.
 
 ## History
