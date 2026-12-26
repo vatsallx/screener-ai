@@ -63,7 +63,9 @@ const agentBody = {
           llm_agent: {
             agent_type: "simple_llm_agent",
             agent_flow_type: "streaming",
-            llm_config: { provider: "openai", model: "gpt-4.1-mini", max_tokens: 100, temperature: 0.2 },
+            // temperature must be 1 on this model family. reasoning_effort "none" means the model
+            // answers straight away, which keeps the silence before each reply short.
+            llm_config: { provider: "openai", model: "gpt-5.4-mini", max_tokens: 100, temperature: 1, reasoning_effort: "none", verbosity: "low" },
           },
           // Sarvam's speech to text is built for Indian languages and for
           // callers who mix Hindi and English in one sentence.
@@ -194,7 +196,8 @@ for (const e of extractions) {
     await bolna("PUT", `/dispositions/${found.id}`, e);
     console.log(`Updated extraction: ${e.name}`);
   } else {
-    await bolna("POST", "/dispositions/", { ...e, agent_id: agentId, category: CATEGORY });
+    // The model is set once for the whole group of questions, when the group is first created.
+    await bolna("POST", "/dispositions/", { ...e, agent_id: agentId, category: CATEGORY, model: "gpt-5.4-mini" });
     console.log(`Created extraction: ${e.name}`);
   }
 }
