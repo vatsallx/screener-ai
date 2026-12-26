@@ -28,6 +28,10 @@ export function toCall(x) {
     source: viaPhone ? "phone" : "web",
     // On a forwarded phone call this is the person who rang. Web test calls have none.
     callerNumber: viaPhone ? tel.from_number ?? null : null,
+    // True when Bolna kept an audio recording. The address itself stays on the
+    // server (recordingSource), because fetching it needs the Bolna key.
+    hasRecording: Boolean(tel.recording_url),
+    recordingSource: tel.recording_url ?? null,
     callerName: pick("Caller Name", "subjective"),
     purpose: pick("Purpose", "subjective"),
     verdict: pick("Verdict", "objective") || (finished ? "unsure" : null),
@@ -71,7 +75,10 @@ export async function syncStore(bolna, agentId, store, limit = 40) {
   let changed = false;
   let fetched = 0;
   for (const row of list.json.data || []) {
-    if (store[row.id] && store[row.id].ready) continue;
+    // Skip calls we already have in full. Calls saved before recordings were
+    // added are fetched once more to pick up their recording.
+    const have = store[row.id];
+    if (have && have.ready && "hasRecording" in have) continue;
     if (fetched++ >= limit) break;
     const full = await bolna("GET", `/executions/${row.id}`);
     if (full.status !== 200) continue;
@@ -82,6 +89,11 @@ export async function syncStore(bolna, agentId, store, limit = 40) {
 }
 
 // Newest first, leaving out calls that never connected.
+// What the app is allowed to see of a call: everything except where the recording lives.
+export function forApp({ recordingSource, ...call }) {
+  return call;
+}
+
 export function listCalls(store) {
   return Object.values(store)
     .filter((c) => (c.durationSeconds || 0) > 0)

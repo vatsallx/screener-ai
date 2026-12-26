@@ -18,6 +18,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.screenerai.data.CallsApi
+import kotlinx.coroutines.delay
 import android.net.Uri
 import androidx.compose.material3.Button
 import androidx.compose.ui.platform.LocalContext
@@ -240,6 +252,7 @@ private fun CallDetail(call: ScreenedCall) {
                 }
             }
         }
+        if (call.hasRecording) item { RecordingPlayer(call.id) }
         item {
             Card {
                 Column(Modifier.padding(16.dp)) {
@@ -247,6 +260,88 @@ private fun CallDetail(call: ScreenedCall) {
                     if (call.conversation.isEmpty()) Text("Nothing was said.", color = Muted)
                     call.conversation.forEach { turn -> Bubble(turn.message, turn.fromCaller) }
                 }
+            }
+        }
+    }
+}
+
+/** Plays the recording of the call. The audio is fetched from our server when Play is tapped. */
+@Composable
+private fun RecordingPlayer(callId: String) {
+    val context = LocalContext.current
+    var player by remember { mutableStateOf<MediaPlayer?>(null) }
+    // One of: idle, loading, playing, paused, error
+    var state by remember { mutableStateOf("idle") }
+    var position by remember { mutableIntStateOf(0) }
+    var duration by remember { mutableIntStateOf(0) }
+
+    // Stop and free the player when leaving the page.
+    DisposableEffect(callId) {
+        onDispose { player?.release(); player = null }
+    }
+    // While playing, move the progress bar five times a second.
+    LaunchedEffect(state) {
+        while (state == "playing") {
+            position = player?.currentPosition ?: 0
+            delay(200)
+        }
+    }
+
+    fun toggle() {
+        when (state) {
+            "playing" -> { player?.pause(); state = "paused" }
+            "paused" -> { player?.start(); state = "playing" }
+            "loading" -> {}
+            else -> {
+                state = "loading"
+                try {
+                    player?.release()
+                    player = MediaPlayer().apply {
+                        setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_MEDIA)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                .build()
+                        )
+                        setDataSource(context, Uri.parse(CallsApi.recordingUrl(callId)), CallsApi.authHeaders())
+                        setOnPreparedListener { duration = it.duration; it.start(); state = "playing" }
+                        setOnCompletionListener { it.seekTo(0); position = 0; state = "paused" }
+                        setOnErrorListener { _, _, _ -> state = "error"; true }
+                        prepareAsync()
+                    }
+                } catch (e: Exception) {
+                    state = "error"
+                }
+            }
+        }
+    }
+
+    fun clock(ms: Int) = "%d:%02d".format(ms / 60000, (ms / 1000) % 60)
+
+    Card {
+        Column(Modifier.padding(16.dp)) {
+            Label("Recording")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = { toggle() }) {
+                    Text(
+                        when (state) {
+                            "playing" -> "Pause"
+                            "loading" -> "Loading"
+                            else -> "Play"
+                        }
+                    )
+                }
+                LinearProgressIndicator(
+                    progress = { if (duration > 0) position.toFloat() / duration else 0f },
+                    modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                )
+                Text(
+                    if (duration > 0) clock(position) + " / " + clock(duration) else "",
+                    color = Muted, fontSize = 13.sp,
+                )
+            }
+            if (state == "error") {
+                Text("Could not play the recording.", color = Color(0xFFB42318), fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
             }
         }
     }

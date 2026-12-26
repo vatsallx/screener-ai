@@ -14,7 +14,7 @@ import { createServer } from "node:http";
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { bolnaClient, syncStore, listCalls } from "./shared.mjs";
+import { bolnaClient, syncStore, listCalls, forApp } from "./shared.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -79,7 +79,7 @@ createServer(async (req, res) => {
     // The list of screened calls, newest first. This is what the app reads.
     if (req.method === "GET" && path === "/api/calls") {
       await sync();
-      const calls = listCalls(loadStore()).map(({ conversation, ...rest }) => rest);
+      const calls = listCalls(loadStore()).map(({ conversation, ...rest }) => forApp(rest));
       return send(res, 200, { calls });
     }
 
@@ -88,7 +88,18 @@ createServer(async (req, res) => {
     if (req.method === "GET" && one) {
       let call = loadStore()[one[1]];
       if (!call || !call.ready) { await sync(true); call = loadStore()[one[1]]; }
-      return call ? send(res, 200, call) : send(res, 404, { error: "No such call" });
+      return call ? send(res, 200, forApp(call)) : send(res, 404, { error: "No such call" });
+    }
+
+    // The recording of one call, fetched from Bolna with our key and passed through.
+    const audio = path.match(/^\/api\/calls\/([0-9a-f-]{8,64})\/recording$/);
+    if (req.method === "GET" && audio) {
+      const source = loadStore()[audio[1]]?.recordingSource;
+      if (!source || !source.startsWith("https://api.bolna.ai/")) return send(res, 404, { error: "No recording for this call" });
+      const upstream = await fetch(source, { headers: { Authorization: `Bearer ${env.BOLNA_API_KEY}` } });
+      if (!upstream.ok) return send(res, 502, { error: "Recording not available" });
+      res.writeHead(200, { "Content-Type": upstream.headers.get("Content-Type") || "audio/mpeg" });
+      return res.end(Buffer.from(await upstream.arrayBuffer()));
     }
 
     // The test page asks for a call session; we get it from Bolna with our key.

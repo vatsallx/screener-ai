@@ -35,6 +35,8 @@ data class ScreenedCall(
     val priority: String?,
     /** True once the AI has finished and the verdict is in. */
     val ready: Boolean,
+    /** True when there is an audio recording of the call to play back. */
+    val hasRecording: Boolean,
     val summary: String?,
     val durationSeconds: Int?,
     val conversation: List<Turn>,
@@ -64,6 +66,12 @@ object CallsApi {
         parse(JSONObject(get("/api/calls/$id")))
     }
 
+    /** Where the app's audio player fetches a call's recording from: our own server. */
+    fun recordingUrl(id: String): String = BuildConfig.SERVER_URL + "/api/calls/$id/recording"
+
+    /** The app's secret, sent with every request so only this app can read the calls. */
+    fun authHeaders(): Map<String, String> = mapOf("Authorization" to "Bearer " + BuildConfig.APP_TOKEN)
+
     private fun get(path: String): String {
         val connection = URL(BuildConfig.SERVER_URL + path).openConnection() as HttpURLConnection
         connection.setRequestProperty("Authorization", "Bearer " + BuildConfig.APP_TOKEN)
@@ -92,6 +100,7 @@ object CallsApi {
             verdict = json.text("verdict") ?: "unsure",
             priority = json.text("priority"),
             ready = json.optBoolean("ready", true),
+            hasRecording = json.optBoolean("hasRecording", false),
             summary = json.text("summary"),
             durationSeconds = if (json.isNull("durationSeconds")) null else json.optDouble("durationSeconds").toInt(),
             conversation = if (turns == null) emptyList() else List(turns.length()) {
