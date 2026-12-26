@@ -7,7 +7,30 @@ workers_dev = true
 
 [vars]
 BOLNA_AGENT_ID = "802f8575-222c-4b62-bd4e-a8cea774fc21"
+# Live transcript: where the real language model lives, and which model to ask
+# for. Any service that speaks the OpenAI protocol works. Neither is a secret.
+UPSTREAM_BASE_URL = "https://api.openai.com/v1"
+UPSTREAM_MODEL = "gpt-4.1-mini"
 
 [[kv_namespaces]]
 binding = "CALLS"
 id = "ab6f3a7991084e2eb79352cc267045a2"
+
+# ---- Live transcript ----------------------------------------------------------
+# The voice platform is pointed at this server as if it were the language model.
+# The server passes each question on to the real one. Its address and model name are the two UPSTREAM_ settings under [vars] above.
+
+# The two secrets are NOT written in this file. Set them once with:
+#   npx wrangler secret put LLM_PROXY_TOKEN    a long random string you make up; the
+#                                              voice platform sends it as its "API key"
+#   npx wrangler secret put UPSTREAM_API_KEY   your key for the real language model
+
+# Where the live conversation is kept: a Durable Object with its own small
+# database. Free plan. See the comment above "class LiveCall" in worker.mjs.
+[[durable_objects.bindings]]
+name = "LIVE"
+class_name = "LiveCall"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LiveCall"]
