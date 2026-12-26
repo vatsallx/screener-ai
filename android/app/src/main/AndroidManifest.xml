@@ -28,6 +28,34 @@
             </intent-filter>
         </activity>
 
+        <!-- TEMP: logo option A, shown beside the app so the three can be compared. -->
+        <activity-alias android:name=".LogoA" android:targetActivity=".MainActivity" android:exported="true"
+            android:icon="@mipmap/icon_a" android:label="Screener A">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- TEMP: logo option B, shown beside the app so the three can be compared. -->
+        <activity-alias android:name=".LogoB" android:targetActivity=".MainActivity" android:exported="true"
+            android:icon="@mipmap/icon_b" android:label="Screener B">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- TEMP: logo option C, shown beside the app so the three can be compared. -->
+        <activity-alias android:name=".LogoC" android:targetActivity=".MainActivity" android:exported="true"
+            android:icon="@mipmap/icon_c" android:label="Screener C">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+
         <!-- Android tells this service about incoming calls from unknown numbers. -->
         <service
             android:name=".call.ScreeningService"

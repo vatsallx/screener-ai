@@ -47,7 +47,7 @@ fun SettingsScreen(status: SetupStatus, onReplayIntro: () -> Unit, padding: Padd
 
         item {
             GroupLabel("Your data")
-            ListRow("Where calls are kept", "On your own server. Recordings play from there and are never sent anywhere else.")
+            ListRow("Where calls are kept", "Messages are kept on your own server. Recordings stay with the voice service and play through your server.")
             Hairline()
             ListRow("Numbers on screen", "Only three digits of a caller's number are shown. Call back uses the full one.")
         }
