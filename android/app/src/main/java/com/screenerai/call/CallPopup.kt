@@ -196,17 +196,37 @@ object CallPopup {
         cornerRadius = radiusPx.toFloat()
     }
 
+    /** "+919876543210" becomes "+91 98765 43210", the way people in India read a mobile number. */
+    private fun readable(number: String): String {
+        val digits = number.filter { it.isDigit() }
+        return when {
+            number.isBlank() -> "Hidden number"
+            digits.length == 12 && digits.startsWith("91") -> "+91 ${digits.substring(2, 7)} ${digits.substring(7)}"
+            digits.length == 10 -> "${digits.substring(0, 5)} ${digits.substring(5)}"
+            else -> number
+        }
+    }
+
+    // The popup has one job: make "Send to AI" the obvious thing to press, with
+    // a phone ringing and one thumb free. So it is one dark sheet with the
+    // number set large, a single full-width button in the brand gradient (the
+    // only colour on it), and a quiet way to dismiss it underneath.
+    @SuppressLint("ClickableViewAccessibility")
     private fun buildView(context: Context, number: String): View = with(context) {
-        val brand = 0xFF2E1E91.toInt()
+        val white = 0xFFF5F5F7.toInt()
+        val grey = 0xFFA6A6B0.toInt()
+        val dim = 0xFF6C6C77.toInt()
+        val display = Typeface.create("google-sans-medium", Typeface.NORMAL)
+
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            // A thin outline, so the dark popup stands apart from a dark call screen behind it.
-            background = rounded(0xFF15121F.toInt(), dp(28)).apply { setStroke(dp(1), 0xFF3A3552.toInt()) }
-            elevation = dp(16).toFloat()
-            setPadding(dp(20), dp(18), dp(20), dp(20))
+            // A thin outline, so the dark sheet stands apart from a dark call screen behind it.
+            background = rounded(0xFF0F0F12.toInt(), dp(34)).apply { setStroke(dp(1), 0xFF2C2C33.toInt()) }
+            elevation = dp(24).toFloat()
+            setPadding(dp(24), dp(22), dp(24), dp(12))
         }
 
-        // Logo and name, so it is clear which app is asking.
+        // Which app is asking, and why it is asking.
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -219,70 +239,79 @@ object CallPopup {
                     outline.setRoundRect(0, 0, view.width, view.height, view.width * 0.28f)
                 }
             }
-        }, LinearLayout.LayoutParams(dp(26), dp(26)))
+        }, LinearLayout.LayoutParams(dp(24), dp(24)))
         header.addView(TextView(this).apply {
             text = "Screener"
-            setTextColor(0xFFF5F3FA.toInt())
-            textSize = 15f
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(dp(8), 0, 0, 0)
+            setTextColor(grey)
+            textSize = 14f
+            typeface = display
+            setPadding(dp(10), 0, 0, 0)
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         header.addView(TextView(this).apply {
-            text = "Unknown caller"
-            setTextColor(0xFFEBAE39.toInt())
-            textSize = 12f
-            typeface = Typeface.DEFAULT_BOLD
-            background = rounded(0x33EBAE39.toInt(), dp(20))
-            setPadding(dp(10), dp(4), dp(10), dp(4))
+            text = "Not in your contacts"
+            setTextColor(dim)
+            textSize = 13f
         })
         card.addView(header)
 
         card.addView(TextView(this).apply {
-            text = number.ifBlank { "Hidden number" }
-            setTextColor(0xFFF5F3FA.toInt())
-            textSize = 28f
-            typeface = Typeface.DEFAULT_BOLD
-            letterSpacing = -0.01f
-            setPadding(0, dp(14), 0, 0)
+            text = readable(number)
+            setTextColor(white)
+            textSize = 34f
+            typeface = display
+            letterSpacing = -0.02f
+            setPadding(0, dp(22), 0, 0)
         })
         card.addView(TextView(this).apply {
-            text = "Not in your contacts. Let the AI find out who it is and what they want."
-            setTextColor(0xFFA9A5B8.toInt())
-            textSize = 14f
-            setLineSpacing(dp(2).toFloat(), 1f)
-            setPadding(0, dp(2), 0, dp(16))
+            text = "Let your assistant find out who it is and what they want."
+            setTextColor(grey)
+            textSize = 15f
+            setLineSpacing(dp(3).toFloat(), 1f)
+            setPadding(0, dp(6), 0, dp(24))
         })
 
-        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        buttons.addView(TextView(this).apply {
+        val send = TextView(this).apply {
             text = "Send to AI"
             setTextColor(Color.WHITE)
-            textSize = 16f
-            typeface = Typeface.DEFAULT_BOLD
+            textSize = 17f
+            typeface = display
             gravity = Gravity.CENTER
             background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(brand, 0xFF9D2A69.toInt(), 0xFFC32C53.toInt())
-            ).apply { cornerRadius = dp(18).toFloat() }
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(0xFF5B45E0.toInt(), 0xFF9D2A69.toInt(), 0xFFC32C53.toInt(), 0xFFE58A3C.toInt()),
+            ).apply { cornerRadius = dp(31).toFloat() }
             setOnClickListener { sendToAi(context, number) }
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        buttons.addView(TextView(this).apply {
+            // The button gives a little under the thumb.
+            setOnTouchListener { v, event ->
+                when (event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(80).start()
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> v.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+                }
+                false
+            }
+        }
+        card.addView(send, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(62)))
+        card.addView(TextView(this).apply {
             text = "Not now"
-            setTextColor(0xFFC4C0D2.toInt())
-            textSize = 16f
-            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(grey)
+            textSize = 15f
             gravity = Gravity.CENTER
-            background = rounded(0xFF211D30.toInt(), dp(18))
-            setPadding(dp(20), dp(16), dp(20), dp(16))
+            setPadding(dp(20), dp(16), dp(20), dp(14))
             setOnClickListener { hide(context) }
-        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            marginStart = dp(10)
-        })
-        card.addView(buttons)
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        // Outer frame gives the card side margins and room for its shadow.
+        // The sheet rises into place, so it reads as arriving with the call and
+        // not as an error box. It starts a little low, small and see-through.
+        card.alpha = 0f
+        card.translationY = dp(28).toFloat()
+        card.scaleX = 0.96f
+        card.scaleY = 0.96f
+        card.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
+            .setDuration(280).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
+
+        // Outer frame gives the sheet side margins and room for its shadow.
         LinearLayout(this).apply {
-            setPadding(dp(16), dp(20), dp(16), dp(24))
+            setPadding(dp(14), dp(20), dp(14), dp(28))
             clipToPadding = false
             addView(card, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         }
