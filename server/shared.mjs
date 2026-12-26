@@ -25,6 +25,8 @@ export function toCall(x) {
   return {
     id: x.id,
     createdAt: x.created_at ?? null,
+    // Bumped when the shape of a saved call changes, so older copies are fetched again.
+    v: 2,
     source: viaPhone ? "phone" : "web",
     // On a forwarded phone call this is the person who rang. Web test calls have none.
     callerNumber: viaPhone ? tel.from_number ?? null : null,
@@ -78,7 +80,7 @@ export async function syncStore(bolna, agentId, store, limit = 40) {
     // Skip calls we already have in full. Calls saved before recordings were
     // added are fetched once more to pick up their recording.
     const have = store[row.id];
-    if (have && have.ready && "hasRecording" in have) continue;
+    if (have && have.ready && have.v === 2) continue;
     if (fetched++ >= limit) break;
     const full = await bolna("GET", `/executions/${row.id}`);
     if (full.status !== 200) continue;
@@ -94,8 +96,10 @@ export function forApp({ recordingSource, ...call }) {
   return call;
 }
 
-export function listCalls(store) {
+// Newest first, leaving out calls that never connected and any call that has
+// been hidden (our own scripted test calls are hidden as they are made).
+export function listCalls(store, hidden = []) {
   return Object.values(store)
-    .filter((c) => (c.durationSeconds || 0) > 0)
+    .filter((c) => (c.durationSeconds || 0) > 0 && !hidden.includes(c.id))
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 }

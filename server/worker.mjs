@@ -6,6 +6,8 @@
 //
 //   GET /api/calls        the list, newest first
 //   GET /api/calls/<id>   one call with its transcript
+//   GET /api/calls/<id>/recording      the call's audio
+//   POST /api/calls/<id>/hide or /show  take a call off the list, or put it back
 //
 // Every request must carry the app's secret, so only your phone can read your calls.
 //
@@ -50,7 +52,16 @@ export default {
 
       const given = (request.headers.get("Authorization") || "").replace(/^Bearer /, "");
       if (!env.APP_TOKEN || !same(given, env.APP_TOKEN)) return json(401, { error: "Not allowed" });
-      if (request.method !== "GET") return json(405, { error: "Read only" });
+      // Hide a call from the list, or show it again. Nothing is deleted.
+      const toggle = pathname.match(/^\/api\/calls\/([0-9a-f-]{8,64})\/(hide|show)$/);
+      if (request.method === "POST" && toggle) {
+        const hidden = new Set((await env.CALLS.get("hidden", "json")) || []);
+        if (toggle[2] === "hide") hidden.add(toggle[1]);
+        else hidden.delete(toggle[1]);
+        await env.CALLS.put("hidden", JSON.stringify([...hidden]));
+        return json(200, { hidden: hidden.size });
+      }
+      if (request.method !== "GET") return json(405, { error: "Not allowed" });
 
       if (pathname === "/api/calls") {
         const store = await loadAndSync(env, false);
