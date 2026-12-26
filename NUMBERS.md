@@ -11,7 +11,10 @@ Measured on a Google Pixel 8a (Android 17) on Airtel. Small sample: treat these 
 | Fixed cost | 5 US dollars a month | Rent for the virtual number | 25 Dec 2026 |
 | Priority on seven written transcripts (no call placed) | 7 of 7 | `node tests/verdict-dryrun.mjs` | 25 Dec 2026 |
 | Verdict on eight written transcripts (no call placed) | 8 of 8 | `node tests/verdict-dryrun.mjs` | 25 Dec 2026 |
-| Scripted spoken calls with the right verdict | Not run as a set yet | Web call page | |
+| Scripted spoken calls with the right verdict | 16 of 20 | `node tests/scripted-calls.mjs`: a second voice agent phones the virtual number and speaks 20 caller parts in English, Hindi and a mix. 26 Dec 2026, before the assistant was slowed down | The callers are scripted and synthetic, not people |
+| Scripted spoken calls with the right priority | 15 of 20 | Same run | |
+| Why the scripted calls missed | In 5 of the 7 calls with a miss, the assistant closed before the caller gave their reason. The other two were judgement calls: an urgent work call rated medium, and a caller who refused to give a name marked unsure, not spam | Read from each call's transcript | This led to the longer wait before replying (decision 6) |
+| Length and charge of a scripted call | 17 seconds and 3 US cents on average | Same run; Bolna's charge for the assistant's side | Bolna bills in 30 second blocks |
 | Real forwarded calls with a sensible verdict | 2 of 3 | The first was marked "unsure" and led to the rule change below. The two after it were right. | 25 Dec 2026 |
 | Real forwarded calls with a sensible priority | 2 of 2 | One ordinary (medium), one where the caller said it was urgent (high) | 25 Dec 2026 |
 | Time from the call starting to the result notification | About 40 seconds | App log, one call of 19 seconds | 25 Dec 2026 |
