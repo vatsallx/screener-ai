@@ -185,9 +185,10 @@ fun priorityLabel(priority: String?): String = when (priority) {
     else -> "Not rated"
 }
 
-/** The round mark beside a call. Grey for everything, with a gradient ring only when the call needs you now. */
+/** The round mark beside a call: the caller's initial if a person gave their name, otherwise an icon for the kind of call. A gradient ring means it needs you now. */
 @Composable
-fun Avatar(verdict: String, urgent: Boolean, size: Dp) {
+fun Avatar(verdict: String, urgent: Boolean, size: Dp, name: String? = null) {
+    val initial = name?.trim()?.firstOrNull()?.takeIf { verdict == "personal" && it.isLetter() }?.uppercase()
     Box(
         Modifier
             .size(size)
@@ -195,7 +196,49 @@ fun Avatar(verdict: String, urgent: Boolean, size: Dp) {
             .background(Surface2, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(verdictIcon(verdict), contentDescription = null, tint = if (urgent) Ink else Body, modifier = Modifier.size(size * 0.44f))
+        if (initial != null) Text(initial, color = if (urgent) Ink else Body, fontFamily = Display, fontWeight = FontWeight.Medium, fontSize = (size.value * 0.4f).sp)
+        else Icon(verdictIcon(verdict), contentDescription = null, tint = if (urgent) Ink else Body, modifier = Modifier.size(size * 0.44f))
+    }
+}
+
+/** The assistant's voice, drawn: a row of bars in the brand gradient that rise and fall. */
+@Composable
+fun VoiceWave(modifier: Modifier = Modifier, bars: Int = 28) {
+    val phase by rememberInfiniteTransition(label = "wave").animateFloat(
+        0f, (2 * Math.PI).toFloat(), infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "phase",
+    )
+    Canvas(modifier) {
+        val gap = size.width / bars
+        val w = gap * 0.42f
+        for (i in 0 until bars) {
+            // Two waves of different length added together, so the bars never look like a neat sine.
+            val a = kotlin.math.sin(i * 0.55f + phase) * 0.5f + kotlin.math.sin(i * 0.21f - phase) * 0.5f
+            val h = size.height * (0.18f + 0.82f * kotlin.math.abs(a))
+            drawRoundRect(
+                BrandSweep,
+                topLeft = Offset(i * gap + (gap - w) / 2, (size.height - h) / 2),
+                size = Size(w, h), cornerRadius = CornerRadius(w / 2),
+            )
+        }
+    }
+}
+
+/** A small drawing of the popup, for the places that talk about it before a call has come. */
+@Composable
+fun PopupSketch(modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .background(Surface1, RoundedCornerShape(28.dp))
+            .padding(1.dp).padding(horizontal = 20.dp, vertical = 18.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LogoMark(20.dp)
+            Text("Not in your contacts", style = Small, modifier = Modifier.padding(start = 8.dp))
+        }
+        Text("+91 90000 00000", style = TitleL, modifier = Modifier.padding(top = 12.dp, bottom = 16.dp))
+        Box(Modifier.fillMaxWidth().height(48.dp).background(BrandSweep, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+            Text("Send to AI", color = Color.White, fontFamily = Display, fontWeight = FontWeight.Medium, fontSize = 16.sp)
+        }
     }
 }
 

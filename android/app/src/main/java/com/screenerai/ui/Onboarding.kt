@@ -72,16 +72,17 @@ fun Onboarding(status: SetupStatus, onDone: () -> Unit, padding: PaddingValues) 
                 Spacer(Modifier.weight(1f))
                 when {
                     p == 0 -> {
-                        LogoMark(72.dp)
-                        Text("Let unknown callers talk to your assistant first.", style = TitleXL, modifier = Modifier.padding(top = 32.dp))
+                        PopupSketch(Modifier.fillMaxWidth())
+                        Text("Unknown number? Let your assistant take it.", style = TitleXL, modifier = Modifier.padding(top = 40.dp))
                         Text(
-                            "When a number you don't know rings, one tap sends them to an AI that takes a message. You get who it was and what to do, in half a minute.",
+                            "One tap. Half a minute later you know who it was and what to do.",
                             style = BodyText.copy(fontSize = 17.sp, lineHeight = 26.sp), modifier = Modifier.padding(top = 16.dp),
                         )
                     }
                     p <= steps.size -> {
                         val step = steps[p - 1]
-                        Text("Step $p of ${steps.size + 1}", style = Small)
+                        StepMark(listOf(Glyph.Phone, Glyph.Layers, Glyph.Block, Glyph.Bell)[p - 1])
+                        Text("Step $p of ${steps.size + 1}", style = Small, modifier = Modifier.padding(top = 32.dp))
                         Text(step.title, style = TitleXL, modifier = Modifier.padding(top = 8.dp))
                         Text(step.why, style = BodyText.copy(fontSize = 17.sp, lineHeight = 26.sp), modifier = Modifier.padding(top = 16.dp))
                         if (step.done) Row(Modifier.padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -90,10 +91,11 @@ fun Onboarding(status: SetupStatus, onDone: () -> Unit, padding: PaddingValues) 
                         }
                     }
                     p == steps.size + 1 -> {
-                        Text("Step ${steps.size + 1} of ${steps.size + 1}", style = Small)
+                        StepMark(Glyph.Spark)
+                        Text("Step ${steps.size + 1} of ${steps.size + 1}", style = Small, modifier = Modifier.padding(top = 32.dp))
                         Text("Send cut calls to the assistant", style = TitleXL, modifier = Modifier.padding(top = 8.dp))
                         Text(
-                            "Android doesn't let an app switch call forwarding on, so your network does it with a code. The button opens your dialer with the code typed in. Press call, then come back.",
+                            "Your network does this with a code. The button types it into your dialer. Press call, then come back.",
                             style = BodyText.copy(fontSize = 17.sp, lineHeight = 26.sp), modifier = Modifier.padding(top = 16.dp),
                         )
                     }
@@ -101,7 +103,7 @@ fun Onboarding(status: SetupStatus, onDone: () -> Unit, padding: PaddingValues) 
                         LogoMark(72.dp)
                         Text("You're set.", style = TitleXL, modifier = Modifier.padding(top = 32.dp))
                         Text(
-                            "The next time an unknown number rings, look for Send to AI on the call.",
+                            "Next unknown number, look for Send to AI.",
                             style = BodyText.copy(fontSize = 17.sp, lineHeight = 26.sp), modifier = Modifier.padding(top = 16.dp),
                         )
                     }
@@ -132,5 +134,13 @@ fun Onboarding(status: SetupStatus, onDone: () -> Unit, padding: PaddingValues) 
             )
         }
         Spacer(Modifier.width(0.dp))
+    }
+}
+
+/** The picture at the top of a step: its icon in a soft circle. */
+@Composable
+private fun StepMark(icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Box(Modifier.size(72.dp).background(Surface1, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = null, tint = Ink, modifier = Modifier.size(30.dp))
     }
 }

@@ -88,11 +88,11 @@ fun CallsScreen(
                 }
                 calls == null -> items(5) { SkeletonRow() }
                 calls.isEmpty() -> item {
-                    Blank(
-                        Glyph.Phone, "No calls yet",
-                        "When a number you don't know rings, tap Send to AI. What the caller wanted shows up here.",
-                        "See the popup", onTryPopup,
-                    )
+                    Column(Modifier.padding(horizontal = Side, vertical = 40.dp)) {
+                        PopupSketch(Modifier.fillMaxWidth())
+                        Text("No calls yet", style = TitleM, modifier = Modifier.padding(top = 28.dp))
+                        Text("This shows up when an unknown number rings.", style = BodyText, modifier = Modifier.padding(top = 6.dp))
+                    }
                 }
                 else -> {
                     item { FilterBar(calls, filter) { filter = it } }
@@ -165,7 +165,6 @@ private fun LiveBlock(live: LiveCall?) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             LiveDot()
             Text("Live", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
-            Text("  Your assistant is on the call", style = Small)
         }
         val lines = live?.lines.orEmpty()
         if (lines.isEmpty()) {
@@ -228,7 +227,7 @@ private fun CallRow(call: ScreenedCall, modifier: Modifier, onClick: () -> Unit)
     val urgent = call.priority == "high"
     val quiet = call.verdict == "spam" || call.verdict == "sales"
     Row(modifier.fillMaxWidth().press(onClick).padding(horizontal = Side, vertical = 14.dp)) {
-        Avatar(call.verdict, urgent, 44.dp)
+        Avatar(call.verdict, urgent, 44.dp, call.callerName)
         Column(Modifier.padding(start = 14.dp).weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(

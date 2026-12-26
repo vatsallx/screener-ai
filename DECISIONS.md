@@ -128,6 +128,12 @@ Each entry: the question, the options, what we picked, why, and what we gave up.
 - **Why:** the earlier look had six accent colours, cards inside cards and a decorative panel taking the top third of the list, so nothing stood out. When colour is rare, the one coloured button on the popup is obviously the thing to press.
 - **Gave up:** the summary of the day as a panel (it is now one sentence under the title). The typeface falls back to the standard one on phones that are not Pixels, so headings look a little different there. The popup's call flow is unchanged, but the new look was checked with the preview only, not yet on a real incoming call.
 
+### 19. How much a call's page shows
+- **Options:** everything about the call in sections down the page; or the answer first and the rest folded away.
+- **Picked:** the answer first. A call's page is who rang, what to do, one or two lines of what they said, and Call back, Text, Save. The recording and the conversation sit behind one row, "Hear or read the call", closed until tapped. The separate Details section is gone: the kind of call and the number moved into the line under the name, and the urgency is already the amber line.
+- **Why:** the page said the same thing three times, and gave the recording and transcript, which are checked rarely, half the screen. The same pass cut text that explained the obvious across the tabs and the popup, and added three drawn pieces: the caller's initial in the round mark, a moving waveform for the assistant's voice, and a small drawing of the popup in the introduction and the empty list.
+- **Gave up:** the conversation is one tap further away. The waveform is a fifth place the gradient appears.
+
 ## Tested on the phone
 
 Google Pixel 8a, Android 17 (API level 37), security patch October 2026. Carrier: Airtel. Tested 25 Dec 2026.

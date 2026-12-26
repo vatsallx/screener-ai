@@ -6,7 +6,10 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
 import android.provider.ContactsContract
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,27 +77,31 @@ fun CallScreen(call: ScreenedCall?, error: String?, onBack: () -> Unit, padding:
             else -> LazyColumn(contentPadding = PaddingValues(start = Side, end = Side, bottom = 40.dp)) {
                 item {
                     val urgent = call.priority == "high"
-                    Text(call.title, style = TitleL, modifier = Modifier.padding(top = 4.dp))
+                    Avatar(call.verdict, urgent, 56.dp, call.callerName)
+                    Text(call.title, style = TitleL, modifier = Modifier.padding(top = 16.dp))
                     Text(
                         listOfNotNull(
-                            verdictLabel(call.verdict),
+                            if (urgent) null else verdictLabel(call.verdict),
                             friendlyTime(call.createdAt).ifBlank { null },
-                            call.durationSeconds?.let { spokenLength(it) },
+                            prettyNumber(call.callerNumber),
                         ).joinToString("  ·  "),
                         style = Small, modifier = Modifier.padding(top = 6.dp),
                     )
 
-                    // What to do comes first: it is what the person opened the call for.
-                    if (call.nextStep != null) {
-                        Row(Modifier.padding(top = 28.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (urgent) Box(Modifier.padding(end = 8.dp).size(7.dp).background(Urgent, CircleShape))
-                            Text(if (urgent) "Needs you now" else "What to do", color = if (urgent) Urgent else Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        }
-                        Text(call.nextStep, style = TitleM.copy(fontSize = 22.sp, lineHeight = 29.sp), modifier = Modifier.padding(top = 6.dp))
+                    // The answer. Everything else on the page is there to back it up.
+                    if (urgent) Row(Modifier.padding(top = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.padding(end = 8.dp).size(7.dp).background(Urgent, CircleShape))
+                        Text("Needs you now", color = Urgent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                     }
+                    Text(
+                        call.nextStep ?: call.shortLine,
+                        style = TitleM.copy(fontSize = 24.sp, lineHeight = 31.sp),
+                        modifier = Modifier.padding(top = if (urgent) 6.dp else 28.dp),
+                    )
+                    if (call.summary != null) Text(call.summary, style = BodyText.copy(fontSize = 16.sp, lineHeight = 24.sp), modifier = Modifier.padding(top = 10.dp))
 
                     if (call.callerNumber != null) {
-                        Row(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.padding(top = 28.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             PrimaryButton("Call back", Modifier.weight(1.3f), Glyph.Phone) {
                                 open(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + call.callerNumber)))
                             }
@@ -113,32 +120,21 @@ fun CallScreen(call: ScreenedCall?, error: String?, onBack: () -> Unit, padding:
                     }
                 }
 
-                item {
-                    GroupLabel("Message")
-                    Text(call.summary ?: "No summary for this call.", style = BodyText.copy(fontSize = 17.sp, lineHeight = 26.sp, color = Ink))
-                }
-
-                item {
-                    GroupLabel("Details")
-                    Fact("Kind of call", verdictLabel(call.verdict))
-                    Hairline()
-                    Fact("How soon", priorityLabel(call.priority))
-                    Hairline()
-                    Fact("Number", prettyNumber(call.callerNumber) ?: "Hidden")
-                }
-
-                if (call.hasRecording) item {
-                    GroupLabel("Recording")
-                    RecordingPlayer(call.id)
-                }
-
-                item {
-                    GroupLabel("Conversation")
-                    if (call.conversation.isEmpty()) {
-                        Text("Nothing was said on this call.", style = BodyText)
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            call.conversation.forEach { Bubble(it) }
+                // The call itself, for the one time in ten you want to check. Closed until asked for.
+                if (call.hasRecording || call.conversation.isNotEmpty()) item {
+                    var shown by rememberSaveable(call.id) { mutableStateOf(false) }
+                    Column(Modifier.padding(top = 32.dp).animateContentSize()) {
+                        Hairline()
+                        Row(Modifier.fillMaxWidth().press { shown = !shown }.padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (shown) "Hide the call" else "Hear or read the call", style = RowTitle, modifier = Modifier.weight(1f))
+                            call.durationSeconds?.let { Text(spokenLength(it), style = Small) }
+                            Icon(Glyph.Chevron, contentDescription = null, tint = Muted, modifier = Modifier.padding(start = 6.dp).size(20.dp).rotate(if (shown) 90f else 0f))
+                        }
+                        if (shown) {
+                            if (call.hasRecording) RecordingPlayer(call.id, call.durationSeconds)
+                            Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                call.conversation.forEach { Bubble(it) }
+                            }
                         }
                     }
                 }
@@ -147,17 +143,9 @@ fun CallScreen(call: ScreenedCall?, error: String?, onBack: () -> Unit, padding:
     }
 }
 
-@Composable
-private fun Fact(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
-        Text(label, style = BodyText, modifier = Modifier.weight(1f))
-        Text(value, style = BodyText.copy(color = Ink))
-    }
-}
-
 /** Plays the recording of the call. The audio is fetched from our server when Play is tapped. */
 @Composable
-private fun RecordingPlayer(callId: String) {
+private fun RecordingPlayer(callId: String, seconds: Int?) {
     val context = LocalContext.current
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
     // One of: idle, loading, playing, paused, error
@@ -231,7 +219,7 @@ private fun RecordingPlayer(callId: String) {
             }
             Text(
                 when (state) {
-                    "idle" -> "Hear the call as it happened"
+                    "idle" -> seconds?.let { clock(it * 1000) } ?: "Recording"
                     "loading" -> "Loading"
                     "error" -> "This recording could not be played"
                     else -> clock(position) + " of " + clock(duration)

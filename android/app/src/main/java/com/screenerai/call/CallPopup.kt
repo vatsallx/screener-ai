@@ -260,16 +260,8 @@ object CallPopup {
             textSize = 34f
             typeface = display
             letterSpacing = -0.02f
-            setPadding(0, dp(22), 0, 0)
+            setPadding(0, dp(22), 0, dp(24))
         })
-        card.addView(TextView(this).apply {
-            text = "Let your assistant find out who it is and what they want."
-            setTextColor(grey)
-            textSize = 15f
-            setLineSpacing(dp(3).toFloat(), 1f)
-            setPadding(0, dp(6), 0, dp(24))
-        })
-
         val send = TextView(this).apply {
             text = "Send to AI"
             setTextColor(Color.WHITE)

@@ -21,14 +21,14 @@ fun SettingsScreen(status: SetupStatus, onReplayIntro: () -> Unit, padding: Padd
     LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 32.dp)) {
         item {
             Text("Settings", style = TitleXL)
-            Text(
-                if (status.complete) "Everything Screener needs is switched on." else "Screener needs ${steps.count { !it.done }} more thing${if (steps.count { !it.done } == 1) "" else "s"} switched on.",
+            if (!status.complete) Text(
+                "${steps.count { !it.done }} of 4 still off. Screening waits for all four.",
                 style = BodyText, modifier = Modifier.padding(top = 4.dp),
             )
         }
 
         item {
-            GroupLabel("What Screener is allowed to do")
+            GroupLabel("Permissions")
             steps.forEachIndexed { index, step ->
                 if (index > 0) Hairline()
                 if (step.done) ListRow(step.title, trailing = "On", trailingColor = Good)
@@ -38,7 +38,7 @@ fun SettingsScreen(status: SetupStatus, onReplayIntro: () -> Unit, padding: Padd
 
         item {
             GroupLabel("Notifications")
-            ListRow("Sounds and alerts", "Urgent calls ring. Spam and sales arrive silently.") {
+            ListRow("Sounds", "Urgent calls ring. Spam and sales stay silent.") {
                 context.startActivity(
                     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                 )
@@ -46,15 +46,8 @@ fun SettingsScreen(status: SetupStatus, onReplayIntro: () -> Unit, padding: Padd
         }
 
         item {
-            GroupLabel("Your data")
-            ListRow("Where calls are kept", "Messages are kept on your own server. Recordings stay with the voice service and play through your server.")
-            Hairline()
-            ListRow("Numbers on screen", "Only three digits of a caller's number are shown. Call back uses the full one.")
-        }
-
-        item {
             GroupLabel("About")
-            ListRow("See the introduction again", onClick = onReplayIntro)
+            ListRow("Replay the introduction", onClick = onReplayIntro)
             Hairline()
             ListRow("Version", trailing = BuildConfig.VERSION_NAME)
         }

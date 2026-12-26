@@ -1,7 +1,10 @@
 package com.screenerai.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,55 +27,51 @@ import com.screenerai.call.CallPopup
 fun AssistantScreen(status: SetupStatus, padding: PaddingValues) {
     val context = LocalContext.current
     LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 32.dp)) {
-        item {
-            Text("Assistant", style = TitleXL)
-            Text("She answers the callers you send her, takes a message and hangs up.", style = BodyText, modifier = Modifier.padding(top = 4.dp))
-        }
+        item { Text("Assistant", style = TitleXL) }
 
         item {
-            GroupLabel("What callers hear first")
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Surface1).padding(22.dp)) {
-                Text("\u201CHi, this is an AI assistant taking a message. Who's calling, and what's it about?\u201D", style = TitleM.copy(lineHeight = 28.sp))
-                Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("English  ·  Hindi  ·  a mix of both", style = Small)
-                }
+            Column(Modifier.padding(top = 24.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Surface1).padding(24.dp)) {
+                VoiceWave(Modifier.fillMaxWidth().height(44.dp))
+                Text("\u201CHi, this is an AI assistant taking a message. Who's calling, and what's it about?\u201D", style = TitleM.copy(lineHeight = 28.sp), modifier = Modifier.padding(top = 24.dp))
+                Text("English  ·  Hindi  ·  both at once", style = Small, modifier = Modifier.padding(top = 14.dp))
             }
         }
 
         item {
-            GroupLabel("How she handles a call")
-            ListRow("Asks who and why", "Then one follow-up at most, chosen for the caller.")
-            Hairline()
-            ListRow("Says the message back", "So the caller knows it was heard, then says goodbye.")
-            Hairline()
-            ListRow("Keeps it under a minute", "Most calls take about twenty seconds.")
-            Hairline()
-            ListRow("Gives nothing away", "Not your name, not where you are, not when you'll be free.")
+            Row(Modifier.padding(top = 8.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Stat("20 sec", "typical call", Modifier.weight(1f))
+                Stat("1", "follow-up, at most", Modifier.weight(1f))
+                Stat("0", "facts about you shared", Modifier.weight(1f))
+            }
         }
 
         item {
-            GroupLabel("Sending callers to her")
+            GroupLabel("Call forwarding")
             if (forwardingNumber.isBlank()) {
                 Text("This copy of the app was built without a forwarding number.", style = BodyText)
             } else {
-                Text(
-                    "Your mobile network does the sending, so it is switched on with a code. Each row opens your dialer with the code typed in. Press call to confirm.",
-                    style = BodyText, modifier = Modifier.padding(bottom = 4.dp),
-                )
-                ListRow("Turn forwarding on", "Calls you cut or miss go to the assistant.") { forwardingOn(context) }
+                ListRow("Turn on", "Opens your dialer with the code. Press call.") { forwardingOn(context) }
                 Hairline()
-                ListRow("Check forwarding", "Ask your network where calls go now.") { forwardingCheck(context) }
+                ListRow("Check") { forwardingCheck(context) }
                 Hairline()
-                ListRow("Turn forwarding off", "Calls you cut simply end.") { forwardingOff(context) }
+                ListRow("Turn off") { forwardingOff(context) }
             }
         }
 
         item {
-            GroupLabel("Try it")
-            ListRow(
-                "Show the popup",
-                if (status.popup) "With a made-up number. No call is placed." else "Allow Screener to show over calls first, in Settings.",
-            ) { if (status.popup) CallPopup.show(context.applicationContext, "+919000000000", preview = true) }
+            GroupLabel("Popup")
+            ListRow("Preview it", if (status.popup) null else "Allow it in Settings first.") {
+                if (status.popup) CallPopup.show(context.applicationContext, "+919000000000", preview = true)
+            }
         }
+    }
+}
+
+/** One number and what it counts. */
+@Composable
+private fun Stat(value: String, label: String, modifier: Modifier) {
+    Column(modifier.fillMaxHeight().clip(RoundedCornerShape(20.dp)).background(Surface1).padding(16.dp)) {
+        Text(value, style = TitleM)
+        Text(label, style = Small, modifier = Modifier.padding(top = 2.dp))
     }
 }
