@@ -18,12 +18,28 @@ import com.screenerai.data.LiveCall
 import com.screenerai.data.LiveWatch
 import kotlinx.coroutines.delay
 import com.screenerai.data.ScreenedCall
-import com.screenerai.ui.CallDetailScreen
-import com.screenerai.ui.CallListScreen
-import com.screenerai.ui.Paper
-import com.screenerai.ui.ScreenerTheme
-import com.screenerai.ui.SetupScreen
-import com.screenerai.ui.SetupStatus
+import com.screenerai.ui.*
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
@@ -65,8 +81,8 @@ private fun App(resumeTick: Int, onScreen: Boolean) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val setup = remember(resumeTick) { SetupStatus.read(context) }
-    // Open on the setup screen the first time, until the four switches are on.
-    var showSetup by remember { mutableStateOf(!setup.complete) }
+    // Which tab is showing: 0 Calls, 1 Assistant, 2 Settings.
+    var tab by rememberSaveable { mutableIntStateOf(0) }
 
     // The list screen
     var calls by remember { mutableStateOf<List<ScreenedCall>?>(null) }
@@ -132,12 +148,11 @@ private fun App(resumeTick: Int, onScreen: Boolean) {
         }
     }
 
-    // After "Send to AI", bring the list forward: the live card sits on top of it.
+    // After "Send to AI", close any open call so the live conversation can be seen.
     LaunchedEffect(LiveWatch.expectedUntil) {
         if (LiveWatch.expecting) {
             openId = null
             openCall = null
-            showSetup = false
         }
     }
 
@@ -156,26 +171,76 @@ private fun App(resumeTick: Int, onScreen: Boolean) {
         openCall = null
     }
 
-    Scaffold(containerColor = Paper) { padding ->
-        if (showSetup) {
-            BackHandler { showSetup = false }
-            SetupScreen(resumeTick = resumeTick, onBack = { showSetup = false }, padding = padding)
-        } else if (openId == null) {
-            CallListScreen(
-                setupComplete = setup.complete,
-                onSetup = { showSetup = true },
-                live = live?.takeIf { it.active },
-                waitingForLive = LiveWatch.expecting,
-                calls = calls,
-                error = listError,
-                refreshing = refreshing,
-                onRefresh = ::refresh,
-                onOpen = { call -> openCall = null; openId = call.id },
-                padding = padding,
-            )
-        } else {
-            BackHandler(onBack = ::close)
-            CallDetailScreen(call = openCall, error = detailError, onBack = ::close, padding = padding)
+    // The first run shows the introduction. After that it is only shown on request, from Settings.
+    val prefs = remember { context.getSharedPreferences("screener", android.content.Context.MODE_PRIVATE) }
+    var intro by remember { mutableStateOf(!prefs.getBoolean("introduced", false) && !setup.complete) }
+    fun endIntro() {
+        prefs.edit().putBoolean("introduced", true).apply()
+        intro = false
+    }
+
+    // After "Send to AI", bring the Calls tab forward: the live conversation sits on top of it.
+    LaunchedEffect(LiveWatch.expectedUntil) {
+        if (LiveWatch.expecting) {
+            tab = 0
+            intro = false
+        }
+    }
+
+    Scaffold(
+        containerColor = Paper,
+        bottomBar = { if (!intro && openId == null) TabBar(tab) { tab = it } },
+    ) { padding ->
+        when {
+            intro -> {
+                BackHandler(onBack = ::endIntro)
+                Onboarding(status = setup, onDone = ::endIntro, padding = padding)
+            }
+            openId != null -> {
+                BackHandler(onBack = ::close)
+                CallScreen(call = openCall, error = detailError, onBack = ::close, padding = padding)
+            }
+            else -> Crossfade(targetState = tab, animationSpec = tween(160), label = "tab") { shown ->
+                when (shown) {
+                    0 -> CallsScreen(
+                        ready = setup.complete,
+                        live = live?.takeIf { it.active },
+                        waitingForLive = LiveWatch.expecting,
+                        calls = calls,
+                        error = listError,
+                        refreshing = refreshing,
+                        onRefresh = ::refresh,
+                        onOpen = { call -> openCall = null; openId = call.id },
+                        onFinishSetup = { tab = 2 },
+                        onTryPopup = { tab = 1 },
+                        padding = padding,
+                    )
+                    1 -> AssistantScreen(status = setup, padding = padding)
+                    else -> SettingsScreen(status = setup, onReplayIntro = { intro = true }, padding = padding)
+                }
+            }
+        }
+    }
+}
+
+/** The three tabs along the bottom. The one you are on is white; the others are grey. */
+@Composable
+private fun TabBar(selected: Int, onSelect: (Int) -> Unit) {
+    val tabs = listOf("Calls" to Glyph.Phone, "Assistant" to Glyph.Spark, "Settings" to Glyph.Gear)
+    Column(Modifier.background(Paper)) {
+        Hairline()
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(64.dp)) {
+            tabs.forEachIndexed { index, (label, icon) ->
+                val tint by animateColorAsState(if (index == selected) Ink else Muted, tween(160), label = "tab-tint")
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().press { onSelect(index) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+                    Text(label, color = tint, fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
         }
     }
 }
