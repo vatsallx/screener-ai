@@ -36,6 +36,7 @@ Each entry: the question, the options, what we picked, why, and what we gave up.
 ### 6. Which voice models, and how the verdict is decided
 - **Options for the voice:** Sarvam (built for Hindi mixed with English, cheapest tier), Azure (what the 2024 version used, clear but more robotic), ElevenLabs (most natural, higher tier).
 - **Picked:** ElevenLabs for speaking, Sarvam for listening, and a small OpenAI model (gpt-4.1-mini) to write the replies.
+- **Model change, 26 Dec 2026:** Bolna retires gpt-4.1-mini on 31 Dec 2026. The after-call questions now run on GPT-5.4 mini. For the replies, Bolna converted the assistant's instructions to its Gemma 4 model; that version is ready and goes live once it has been heard on real calls.
 - **Why:** the voice is the first thing a caller, or someone watching the demo, notices. Sarvam stays for listening because callers in India switch between Hindi and English mid sentence.
 - **Gave up:** cost. One higher tier model moves the whole agent from about 4 US cents a minute to about 6.
 - **Turn taking:** the agent waits for 0.8 seconds of quiet before replying. At 0.4 it cut callers off mid thought.
