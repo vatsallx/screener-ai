@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.screenerai.BuildConfig
 import com.screenerai.call.CallPopup
 
-/** Which of the three things the app needs have been switched on. */
+/** Which of the four things the app needs have been switched on. */
 data class SetupStatus(val screening: Boolean, val popup: Boolean, val phone: Boolean, val notify: Boolean) {
     val complete get() = screening && popup && phone && notify
 

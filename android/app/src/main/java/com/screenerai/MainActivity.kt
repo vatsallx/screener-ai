@@ -46,7 +46,7 @@ private fun App(resumeTick: Int) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val setup = remember(resumeTick) { SetupStatus.read(context) }
-    // Open on the setup screen the first time, until the three switches are on.
+    // Open on the setup screen the first time, until the four switches are on.
     var showSetup by remember { mutableStateOf(!setup.complete) }
 
     // The list screen

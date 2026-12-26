@@ -4,14 +4,14 @@ This file is the full picture of the project in plain words: what it is, how the
 
 ## The product in one paragraph
 
-Unknown numbers are a daily tax in India: loan offers, credit cards, couriers, and now and then something that matters. Screener AI lets you find out which it is without picking up. An unknown number rings, a popup appears over the call, you tap **Send to AI**, and an AI assistant takes a message from the caller. Half a minute later your phone tells you who it was, what they wanted, and whether it needs you now.
+Unknown numbers are a daily tax in India: loan offers, credit cards, couriers, and now and then something that matters. Screener AI lets you find out which it is without picking up. An unknown number rings, a popup appears over the call, you tap **Send to AI**, and an AI assistant takes a message from the caller. Under a minute later your phone tells you who it was, what they wanted, and whether it needs you now.
 
 ## The flow, step by step
 
 1. **A call arrives.** Android tells the app about it, because the app holds the "call screening" role. Android only does this for numbers that are not in your contacts.
 2. **The app lets it ring** and draws a small popup on top of the call screen. It works on the lock screen.
 3. **You tap Send to AI.** The app ends the ringing call.
-4. **The mobile network forwards the caller.** Call forwarding for "busy" was switched on during setup, so a call you cut goes to a virtual number.
+4. **The mobile network forwards the caller.** Call forwarding for busy, unanswered and unreachable calls was switched on during setup, so a call you cut goes to a virtual number.
 5. **The AI answers** on that number. It says it is an AI taking a message, asks who is calling and why, asks one follow-up at most, and hangs up within a minute.
 6. **After the call, the AI fills in five things:** caller name, purpose, a two-line summary, a verdict (spam, sales, delivery, personal, unsure) and a priority (high, medium, low).
 7. **The server copies the finished call** from the voice platform and keeps it.
@@ -21,9 +21,9 @@ Unknown numbers are a daily tax in India: loan offers, credit cards, couriers, a
 
 | Part | Folder | What to know |
 |---|---|---|
-| App | `android/` | Kotlin with Jetpack Compose. `call/` holds the three files that touch phone calls: `ScreeningService` (hears about the call), `CallPopup` (the popup and ending the call), `ResultNotifier` (the notification). `ui/` holds the three screens. `data/Calls.kt` reads from the server. |
+| App | `android/` | Kotlin with Jetpack Compose. `call/` holds the three files that touch phone calls: `ScreeningService` (hears about the call), `CallPopup` (the popup and ending the call), `ResultNotifier` (the notification). `ui/` holds the screens: the list and one call in `Screens.kt`, setup in `SetupScreen.kt`. `data/Calls.kt` reads from the server. |
 | Voice assistant | `agent/` | `prompt.md` is what the assistant is told. `setup.mjs` creates or updates the assistant on Bolna, including the five questions answered after each call. Run it after any change. |
-| Server | `server/` | `worker.mjs` is the hosted version (Cloudflare Workers). `server.mjs` is the laptop version, which also serves a browser page for test calls. `shared.mjs` is the logic both use. |
+| Server | `server/` | `worker.mjs` is the hosted version (Cloudflare Workers). `server.mjs` is the laptop version, which also serves two browser pages: a list of calls and a page for placing test calls. `shared.mjs` is the logic both use. |
 | Checks | `tests/verdict-dryrun.mjs` | Eight written conversations with the verdict and priority each should get. No call is placed. Run it after changing the rules. |
 | Records | `DECISIONS.md`, `NUMBERS.md` | Every choice with its trade-off, and every measurement with how it was taken. Keep both current. |
 
@@ -40,14 +40,14 @@ The short version of each choice. The full entries are in `DECISIONS.md`.
 - **Why Bolna?** It bundles an Indian phone number, speech recognition that handles Hindi and English mixed, a voice, and a language model, and charges by the minute. That made a working call possible in a day.
 - **Why is the verdict decided after the call, not during?** During the call the assistant has one job: take a message quickly. Judging afterwards, from the whole transcript and a fixed list of five answers, is more consistent and easy to test without placing calls.
 - **Why a separate priority?** The kind of caller and the urgency are different things. A delivery rider at the gate and a delivery update tomorrow are both "delivery". Priority is judged by what the caller needs, not by how urgent they say it is, because scam callers always say it is urgent.
-- **Why our own server?** So the Bolna key never sits on the phone, and so the app keeps its history. It is about 160 lines and runs free.
+- **Why our own server?** So the Bolna key never sits on the phone, and so the app keeps its history. The hosted version is about 200 lines and runs free.
 - **Why Kotlin, when the 2024 version was React Native?** Everything hard about this app is Android-specific. With three simple screens, a second language and a bridge between the two added work and bought nothing.
 - **Why is nothing copied from 2024?** The 2024 call layer began from an open source SDK. Writing the call code new, about 360 lines, keeps this repo entirely our own. What carried over is what was learned on a real phone: how to show a window on the lock screen and how to end a call.
 
 ## What it cannot do, and why
 
 - **Interrupt the opening line.** The voice platform plays it to the end. Everything after can be interrupted. So the opening line is one short sentence.
-- **Show the conversation live, or let you step in.** The voice platform gives no access to a call while it is running. This would need our own voice pipeline.
+- **Show the conversation live, or let you step in.** The voice platform shows a live transcript for browser test calls only. For a forwarded phone call it documents no way to read or steer the call while it is running.
 - **Guarantee the notification.** It waits inside the app for three minutes. If Android closes the app first, the call is in the list but no notification is shown. A push service would fix this.
 - **Promise it works on every phone and network.** It is tested on one Pixel 8a, Android 17, Airtel. Forwarding relies on the network treating a cut call as busy.
 - **Promise "end call" works forever.** Android marked it as deprecated in Android 10 and offers ordinary apps nothing in its place.
@@ -64,12 +64,12 @@ The short version of each choice. The full entries are in `DECISIONS.md`.
 ## How to work on this project
 
 - **Explain in plain words.** Say what you are doing and why, and define any technical word you must use.
-- **One change, then a check he can see** on the phone. Write down what worked on which Android version.
+- **One change, then a check the owner can see** on the phone. Write down what worked on which Android version.
 - **Ask before** spending money, changing phone settings, installing system tools, pushing anywhere, or deleting anything.
-- **Say plainly when Android does not allow something.** Do not hide a limit behind a workaround he could not explain later.
+- **Say plainly when Android does not allow something.** Do not hide a limit behind a workaround that would be hard to explain later.
 - **Secrets live in `.env` only.** Never write a key, the app secret, or any real phone number into a file that git tracks. Sample data is invented. Run a scan for these before every push.
 - **Keep `DECISIONS.md` and `NUMBERS.md` current** as part of the change, not afterwards.
-- **End each session with five lines:** what changed, what to test, what is next.
+- **End each session with a short summary:** what changed, what to test, what is next.
 
 ## Commands
 
@@ -77,6 +77,8 @@ The short version of each choice. The full entries are in `DECISIONS.md`.
 node agent/setup.mjs                 # push the assistant's settings to Bolna
 node tests/verdict-dryrun.mjs        # check verdict and priority rules, no call placed
 node server/server.mjs               # laptop server and browser test page on port 8787
-cd server && npx wrangler deploy     # update the hosted server
+cd server && npx wrangler deploy --config wrangler.local.toml   # update the hosted server
+node tests/scripted-calls.mjs        # place the scripted phone calls and score them (costs a few cents each)
+adb reverse tcp:8787 tcp:8787        # let a plugged-in phone reach the laptop server
 cd android && ./gradlew :app:assembleDebug && adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```

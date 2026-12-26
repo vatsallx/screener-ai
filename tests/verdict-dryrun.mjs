@@ -1,9 +1,9 @@
 // Checks the verdict logic without placing any calls.
-// Sends five written transcripts to Bolna's "test extractions" endpoint and
+// Sends eight written transcripts to Bolna's "test extractions" endpoint and
 // compares the verdict that comes back with the one we expect.
 //
 // Run from the repo root:  node tests/verdict-dryrun.mjs
-// The real test is the five spoken calls on the web call page. This is the quick check.
+// The spoken version is tests/scripted-calls.mjs. This is the quick check.
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
