@@ -1,9 +1,15 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <!-- A speech bubble holding three sound bars: a voice that takes a message for you. -->
-    <path android:fillColor="#FFFFFF"
-        android:pathData="M40,33h28a11,11 0,0 1,11 11v16a11,11 0,0 1,-11 11H52l-11,9v-9h-1a11,11 0,0 1,-11 -11V44a11,11 0,0 1,11 -11z" />
-    <path android:strokeColor="#2E1E91" android:strokeWidth="5" android:strokeLineCap="round"
-        android:pathData="M43,48v8 M54,43v18 M65,47v10" />
+    <path android:strokeWidth="7.5" android:strokeLineCap="round" android:pathData="M65,43 A11,11 0 1 0 54,54 A11,11 0 1 1 43,65">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="43" android:startY="32" android:endX="65" android:endY="76">
+                <item android:offset="0" android:color="#FF6B55F0" />
+                <item android:offset="0.4" android:color="#FF9D2A69" />
+                <item android:offset="0.7" android:color="#FFC32C53" />
+                <item android:offset="1" android:color="#FFEBAE39" />
+            </gradient>
+        </aapt:attr>
+    </path>
 </vector>

@@ -3,16 +3,16 @@
 An AI call screener for Android in India. When a number you don't know rings, one tap sends the caller to an AI assistant. It takes a message in English, Hindi or a mix, and your phone tells you who it was, what they wanted, and what to do about it.
 
 <p>
-  <img src="docs/screenshots/list.png" width="240" alt="The list of screened calls, with a summary of the day">
-  <img src="docs/screenshots/call.png" width="240" alt="One call: what to do, the message, and the AI's two judgements">
+  <img src="docs/screenshots/list.png" width="240" alt="The Calls tab: what each caller wanted, with the one that needs you marked">
+  <img src="docs/screenshots/call.png" width="240" alt="One call: what to do first, then the message and the details">
   <img src="docs/screenshots/call-transcript.png" width="240" alt="The recording and the conversation">
 </p>
 <p>
   <img src="docs/screenshots/live.png" width="240" alt="The conversation appearing live while the AI talks to the caller">
-  <img src="docs/screenshots/popup.png" width="480" alt="The popup shown over an incoming call">
+  <img src="docs/screenshots/popup.png" width="360" alt="The popup shown over an incoming call">
 </p>
 
-The first three pictures show invented callers: real phone calls, placed by a second voice agent reading a script (see [Checks](#checks)). The live conversation is a call I placed to myself from a second phone, in Hindi. The popup is the app's own preview, with a made-up number.
+The first three pictures show invented callers: real phone calls, placed by a second voice agent reading a script (see [Checks](#checks)). The live conversation is a call I placed to myself from a second phone, in Hindi. The popup is the app's own preview, with a made-up number. The live picture was taken before the latest redesign of the screens.
 
 ## What it does
 

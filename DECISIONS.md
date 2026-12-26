@@ -122,6 +122,12 @@ Each entry: the question, the options, what we picked, why, and what we gave up.
 - **Why:** the first version was plain text on cards. It worked, but it did not look like something a person would choose to keep on their phone. Dark suits a screen that is mostly glanced at for a second, often at night, and lets the few coloured things (urgent, the main button) stand out.
 - **Gave up:** the app ignores the phone's own light or dark setting. The icons are drawn in code, so no icon library was added.
 
+### 18. A second pass on the look, and the shape of the app
+- **Options:** polish the version from entry 17; or start the screens again with stricter rules.
+- **Picked:** start again. The app is black, white and three greys. The gradient appears in only four places: the logo, the Send to AI button, the outline of a live call and the ring round a call that needs you now. Amber marks "needs you", green marks a permission that is on, and nothing else is coloured. Lists are plain rows with hairlines, not cards. Headings use the phone's own display typeface (Google Sans on a Pixel). The app has three tabs: Calls, Assistant (what callers hear, how she behaves, call forwarding, try the popup) and Settings (the four permissions, notifications, what is kept where). The first run is a seven-page introduction that asks for one permission per page with its reason. The popup is one dark sheet: the number set large, one gradient button, "Not now" underneath. The logo is an S drawn as one stroke in the gradient on a black tile, picked from three options on the phone.
+- **Why:** the earlier look had six accent colours, cards inside cards and a decorative panel taking the top third of the list, so nothing stood out. When colour is rare, the one coloured button on the popup is obviously the thing to press.
+- **Gave up:** the summary of the day as a panel (it is now one sentence under the title). The typeface falls back to the standard one on phones that are not Pixels, so headings look a little different there. The popup's call flow is unchanged, but the new look was checked with the preview only, not yet on a real incoming call.
+
 ## Tested on the phone
 
 Google Pixel 8a, Android 17 (API level 37), security patch October 2026. Carrier: Airtel. Tested 25 Dec 2026.
