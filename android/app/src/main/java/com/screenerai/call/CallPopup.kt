@@ -101,6 +101,8 @@ object CallPopup {
     @SuppressLint("MissingPermission")
     @Suppress("DEPRECATION")
     fun sendToAi(context: Context, number: String) {
+        // Hand the server today's busy times now, so the assistant has them when the caller arrives.
+        com.screenerai.data.Busy.sync(context)
         val allowed = context.checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) ==
             PackageManager.PERMISSION_GRANTED
         if (!allowed) {

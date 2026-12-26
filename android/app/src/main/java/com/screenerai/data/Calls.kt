@@ -35,6 +35,9 @@ data class ScreenedCall(
     val purpose: String?,
     /** What the AI suggests doing about the call, in a few words. Missing on older calls. */
     val nextStep: String? = null,
+    /** If the caller asked for a particular day and time: when, and for what. */
+    val meetingAt: Long? = null,
+    val meetingWhat: String? = null,
     val verdict: String,
     /** How soon the user needs to know: "high", "medium" or "low". Null on older calls. */
     val priority: String?,
@@ -127,6 +130,23 @@ object CallsApi {
         )
     }
 
+    /** Sends a small piece of JSON to our server. Must be called off the main thread. */
+    fun post(path: String, body: String) {
+        val connection = URL(BuildConfig.SERVER_URL + path).openConnection() as HttpURLConnection
+        connection.requestMethod = "POST"
+        connection.doOutput = true
+        connection.setRequestProperty("Authorization", "Bearer " + BuildConfig.APP_TOKEN)
+        connection.setRequestProperty("Content-Type", "application/json")
+        connection.connectTimeout = 5_000
+        connection.readTimeout = 10_000
+        try {
+            connection.outputStream.use { it.write(body.toByteArray()) }
+            if (connection.responseCode != 200) error("Server answered ${connection.responseCode}")
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     private fun get(path: String, readTimeoutMs: Int = 20_000): String {
         val connection = URL(BuildConfig.SERVER_URL + path).openConnection() as HttpURLConnection
         connection.setRequestProperty("Authorization", "Bearer " + BuildConfig.APP_TOKEN)
@@ -158,6 +178,8 @@ object CallsApi {
             ready = json.optBoolean("ready", true),
             hasRecording = json.optBoolean("hasRecording", false),
             summary = json.text("summary"),
+            meetingAt = json.optJSONObject("meeting")?.optLong("at")?.takeIf { it > 0 },
+            meetingWhat = json.optJSONObject("meeting")?.let { if (it.isNull("what")) null else it.optString("what") },
             durationSeconds = if (json.isNull("durationSeconds")) null else json.optDouble("durationSeconds").toInt(),
             conversation = if (turns == null) emptyList() else List(turns.length()) {
                 val turn = turns.getJSONObject(it)

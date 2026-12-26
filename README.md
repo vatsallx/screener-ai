@@ -30,6 +30,8 @@ The first three pictures show invented callers: real phone calls, placed by a se
 
 You choose per call. Nothing is screened unless you tap.
 
+**Optional: checking a time.** If you switch it on, the assistant can tell a caller who asks for a time whether it "should work" or "may not work", and offer one other time. It never says why and never confirms; you do that. Only the start and end of your busy stretches leave the phone. The call's page then shows the time asked for and adds it to your calendar with a tap.
+
 ## How the parts fit
 
 ```
@@ -114,6 +116,8 @@ The first run's misses had one main cause: the assistant closed the call before 
 - The free language model allows a limited number of replies a minute. When that runs out, the server switches to a backup model, which is slower.
 - The result notification waits inside the app for up to three minutes. If Android closes the app in that time, the call is simply in the list when you next open it.
 - One shared secret protects the server. That is fine for one person and would need real sign in for more.
+
+- The calendar check has been tested with written callers sent straight to the server, not yet on a real phone call. It adds a pause before the assistant answers, and it assumes India time.
 
 ## Running it yourself
 

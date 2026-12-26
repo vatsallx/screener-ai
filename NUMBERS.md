@@ -25,6 +25,10 @@ Measured on a Google Pixel 8a (Android 17) on Airtel. Small sample: treat these 
 | Time from the call starting to the result notification | About 40 seconds | App log, one call of 19 seconds | 25 Dec 2026 |
 | Live transcript: delay our server adds before the AI's first word | About 13 thousandths of a second, on a laptop | `node tests/live-proxy.mjs`: 40 requests straight to a pretend language model against 40 through our server run locally. Not a real call and not over the internet: the real figure will be higher and is not measured yet. | 26 Dec 2026 |
 | Live transcript: time for a new line to be readable by the app | 10 to 15 thousandths of a second after the AI finishes the line, on a laptop | Same test, three turns | 26 Dec 2026 |
+| Calendar check: arithmetic and wording rules (no call, no network) | 24 of 24 | `node tests/calendar.mjs` | 26 Dec 2026 |
+| Calendar check on the hosted server, written callers, invented busy stretch | 6 of 7 replies right: taken time (offered the next clear one), clear time, an agreed alternative, a seller (no verdict), Hinglish twice. The miss: one Hinglish try where the side question ran out of time, so the assistant only said it would pass the time on | Requests sent straight to the server as the voice platform sends them. No phone call placed, so not yet heard on a real call | 26 Dec 2026 |
+| Calendar check: time to the assistant's reply in that run | 3 to 7 seconds, once 12 | Same run. The main model's daily allowance was used up, so replies came from the slower backup model; a normal day should be faster, not measured | 26 Dec 2026 |
+| Free allowance of the main language model | 100 requests a day | The service's own refusal message. A call uses about one request per caller sentence. Past 100 the backup model answers | 26 Dec 2026 |
 
 ## Notes
 - The first real caller gave her name and said she just wanted to talk. The verdict rule treated "no reason given" as unsure. The rule now counts a named caller with nothing to sell as personal. The written check has a case for this.

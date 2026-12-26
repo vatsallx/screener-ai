@@ -5,7 +5,12 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
+import android.provider.CalendarContract
 import android.provider.ContactsContract
+import androidx.compose.runtime.produceState
+import com.screenerai.data.Busy
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -47,6 +52,11 @@ import com.screenerai.data.ScreenedCall
 import kotlinx.coroutines.delay
 
 private val Side = 24.dp
+
+/** "Sun 27 Dec, 8:00 pm" */
+private fun meetingTime(at: Long): String =
+    java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault())
+        .format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM, h:mm a")).replace("AM", "am").replace("PM", "pm")
 
 private fun open(context: Context, intent: Intent) {
     try {
@@ -99,6 +109,41 @@ fun CallScreen(call: ScreenedCall?, error: String?, onBack: () -> Unit, padding:
                         modifier = Modifier.padding(top = if (urgent) 6.dp else 28.dp),
                     )
                     if (call.summary != null) Text(call.summary, style = BodyText.copy(fontSize = 16.sp, lineHeight = 24.sp), modifier = Modifier.padding(top = 10.dp))
+
+                    // The caller asked for a time: show it, whether it is clear, and a way to keep it.
+                    if (call.meetingAt != null) {
+                        val free by produceState<Boolean?>(null, call.id) {
+                            value = withContext(Dispatchers.IO) { Busy.isFree(context, call.meetingAt) }
+                        }
+                        val what = call.meetingWhat?.replaceFirstChar { it.uppercase() } ?: "Asked to meet"
+                        Row(
+                            Modifier.padding(top = 20.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Surface1)
+                                .press {
+                                    open(
+                                        context,
+                                        Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
+                                            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, call.meetingAt)
+                                            .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, call.meetingAt + 3600 * 1000)
+                                            .putExtra(CalendarContract.Events.TITLE, "$what with ${call.title}"),
+                                    )
+                                }
+                                .padding(18.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("$what  ·  ${meetingTime(call.meetingAt)}", style = RowTitle)
+                                Text(
+                                    when (free) {
+                                        true -> "You're free then. Tap to add it to your calendar."
+                                        false -> "You have something then. Tap to add it anyway."
+                                        null -> "Tap to add it to your calendar."
+                                    },
+                                    style = BodyText.copy(fontSize = 14.sp, lineHeight = 20.sp), modifier = Modifier.padding(top = 2.dp),
+                                )
+                            }
+                            Icon(Glyph.Chevron, contentDescription = null, tint = Muted, modifier = Modifier.size(20.dp))
+                        }
+                    }
 
                     if (call.callerNumber != null) {
                         Row(Modifier.padding(top = 28.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

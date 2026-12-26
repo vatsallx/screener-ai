@@ -34,6 +34,7 @@
 //   LISTEN_GAP_MS              plain setting: how long to hold each reply back, so the caller can carry on (optional)
 //   LIVE                       the small store the live conversation is kept in
 
+import { withSchedule, usable, mentionsTime, askedTimeQuestion, parseAsked, clean, meetingQuestion, parseMeeting } from "./calendar.mjs";
 import { DurableObject } from "cloudflare:workers";
 import { bolnaClient, syncStore, listCalls, forApp } from "./shared.mjs";
 import { linesFrom, tidy, hear, reply, view, replyCollector, saysGoodbye, endCallEvents } from "./live.mjs";
@@ -59,9 +60,65 @@ async function loadAndSync(env, force) {
   if (force || Date.now() - lastSync > 5000) {
     lastSync = Date.now();
     const changed = await syncStore(bolnaClient(env.BOLNA_API_KEY), env.BOLNA_AGENT_ID, store);
-    if (changed) await env.CALLS.put("store", JSON.stringify(store));
+    const noted = await noteMeetings(env, store);
+    if (changed || noted) await env.CALLS.put("store", JSON.stringify(store));
   }
   return store;
+}
+
+// A short side question to a language model, answered in one piece. These
+// are the calendar questions, which are extra to the conversation itself. They
+// go to Cloudflare's model first, so the main model's small daily allowance
+// (100 requests a day on its free plan) is kept for what the assistant says.
+// Returns the answer as text, or null.
+async function quickAsk(env, messages, waitMs) {
+  const giveUp = new Promise((done) => setTimeout(() => done(null), waitMs));
+  const ask = (async () => {
+    if (env.AI && env.BACKUP_MODEL) {
+      try {
+        const out = await env.AI.run(env.BACKUP_MODEL, { messages, max_tokens: 200, temperature: 0, chat_template_kwargs: { enable_thinking: false } });
+        const text = out?.response ?? out?.choices?.[0]?.message?.content;
+        if (typeof text === "string" && text.trim()) return text;
+      } catch {
+        // fall through to the main model
+      }
+    }
+    if (!env.UPSTREAM_BASE_URL || !env.UPSTREAM_API_KEY) return null;
+    const answer = await fetch(`${env.UPSTREAM_BASE_URL.replace(/\/+$/, "")}/chat/completions`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env.UPSTREAM_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: env.UPSTREAM_MODEL, messages, temperature: 0, max_tokens: 200 }),
+    });
+    return answer.ok ? (await answer.json())?.choices?.[0]?.message?.content ?? null : null;
+  })().catch(() => null);
+  return Promise.race([ask, giveUp]);
+}
+
+// For each fresh call from a real person, ask the language model once whether
+// the caller asked for a particular day and time, and keep the answer with
+// the call as `meeting` ({ at, what }, or null for "no"). The app shows it
+// with an "Add to calendar" button. At most two calls are looked at per pass,
+// so opening the list never waits long.
+async function noteMeetings(env, store) {
+  let noted = false;
+  let asked = 0;
+  for (const call of Object.values(store)) {
+    if (!call.ready || call.meeting !== undefined) continue;
+    const at = Date.parse(call.createdAt);
+    if (!Number.isFinite(at) || Date.now() - at > 24 * 3600 * 1000) continue;
+    const worthAsking = !["spam", "sales"].includes(call.verdict) && (call.conversation || []).some((x) => x.role === "caller");
+    if (!worthAsking) {
+      call.meeting = null;
+      noted = true;
+      continue;
+    }
+    if (asked++ >= 2) break;
+    const said = await quickAsk(env, meetingQuestion(call), 8000);
+    if (said === null) continue; // try again on a later pass
+    call.meeting = parseMeeting(said, at);
+    noted = true;
+  }
+  return noted;
 }
 
 // ---- The live conversation's store -------------------------------------------
@@ -110,6 +167,20 @@ export class LiveCall extends DurableObject {
   async read() {
     return view(await this.load(), Date.now());
   }
+
+  // The owner's busy stretches, sent by the phone (see calendar.mjs). Kept
+  // here and not in the key-value store because the phone sends them at the
+  // moment "Send to AI" is tapped and the assistant needs them two seconds
+  // later; the key-value store can take a minute to show a new value.
+  async setBusy(busy) {
+    this.busyTimes = busy;
+    if (busy) await this.ctx.storage.put("busy", busy);
+    else await this.ctx.storage.delete("busy");
+  }
+  async busy() {
+    if (this.busyTimes === undefined) this.busyTimes = (await this.ctx.storage.get("busy")) || null;
+    return this.busyTimes;
+  }
 }
 
 // There is only ever one live conversation, so one object with a fixed name.
@@ -152,6 +223,27 @@ async function llm(request, env, ctx, pathname) {
   // What the model is asked is a tidied copy: replies the caller talked over
   // are taken out, so the model does not start copying its own half sentences.
   if (spoken) body.messages = tidy(body.messages);
+  // The calendar check. If the phone has sent the owner's busy times and the
+  // caller has said something that could be a time, one quick side question
+  // asks the model which time that is. The server then works out whether it
+  // is clear and tells the assistant what to say (see calendar.mjs). Any
+  // failure here leaves the assistant taking a message as before.
+  if (spoken) {
+    try {
+      const busy = await liveStore(env).busy();
+      const now = Date.now();
+      if (usable(busy, now)) {
+        let asked = null;
+        const callerSaid = body.messages.filter((m) => m?.role === "user" && typeof m.content === "string").map((m) => m.content).join(" ");
+        if (mentionsTime(callerSaid)) {
+          asked = parseAsked(await quickAsk(env, askedTimeQuestion(body.messages, now), 2500), now);
+        }
+        body.messages = withSchedule(body.messages, busy, now, asked);
+      }
+    } catch {
+      // No note this turn.
+    }
+  }
 
   // Ending the call. The voice platform does not hang up by itself: it hands
   // the model an "end_call" button and waits for the model to press it after
@@ -365,6 +457,15 @@ export default {
         else hidden.delete(toggle[1]);
         await env.CALLS.put("hidden", JSON.stringify([...hidden]));
         return json(200, { hidden: hidden.size });
+      }
+      // The phone hands over the owner's busy stretches (start and end only),
+      // or says the calendar check has been switched off.
+      if (pathname === "/api/busy" && request.method === "POST") {
+        const sent = await request.json().catch(() => null);
+        if (!sent || (sent.off !== true && !Array.isArray(sent.blocks))) return json(400, { error: "Expected blocks" });
+        if (sent.off === true) await liveStore(env).setBusy(null);
+        else await liveStore(env).setBusy({ blocks: clean(sent.blocks).slice(0, 300), updatedAt: Date.now() });
+        return json(200, { ok: true });
       }
       if (request.method !== "GET") return json(405, { error: "Not allowed" });
 

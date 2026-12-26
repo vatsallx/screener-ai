@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Optional. Lets the assistant tell a caller whether a time they ask for is likely to work. Only busy times leave the phone. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- Tell the user what the AI found once a screened call ends. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Draw the popup over the incoming call screen. -->

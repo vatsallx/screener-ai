@@ -21,9 +21,9 @@ Unknown numbers are a daily tax in India: loan offers, credit cards, couriers, a
 
 | Part | Folder | What to know |
 |---|---|---|
-| App | `android/` | Kotlin with Jetpack Compose. `call/` holds the three files that touch phone calls: `ScreeningService` (hears about the call), `CallPopup` (the popup and ending the call), `ResultNotifier` (the notification). `ui/` holds the screens: `CallsScreen.kt` (the list), `CallScreen.kt` (one call), `AssistantScreen.kt`, `SettingsScreen.kt`, `Onboarding.kt` (first run), `Setup.kt` (the four permissions and the forwarding codes, shared by onboarding and Settings) and `Theme.kt` (colours, type, shared pieces). `MainActivity.kt` holds the three bottom tabs. `data/Calls.kt` reads from the server. |
+| App | `android/` | Kotlin with Jetpack Compose. `call/` holds the three files that touch phone calls: `ScreeningService` (hears about the call), `CallPopup` (the popup and ending the call), `ResultNotifier` (the notification). `ui/` holds the screens: `CallsScreen.kt` (the list), `CallScreen.kt` (one call), `AssistantScreen.kt`, `SettingsScreen.kt`, `Onboarding.kt` (first run), `Setup.kt` (the four permissions and the forwarding codes, shared by onboarding and Settings) and `Theme.kt` (colours, type, shared pieces). `MainActivity.kt` holds the three bottom tabs. `data/Calls.kt` reads from the server. `data/Busy.kt` reads busy times from the phone's calendar and sends only those. |
 | Voice assistant | `agent/` | `prompt.md` is what the assistant is told. `setup.mjs` creates or updates the assistant on Bolna, including the six questions answered after each call. Run it after any change. |
-| Server | `server/` | `worker.mjs` is the hosted version (Cloudflare Workers). `server.mjs` is the laptop version, which also serves two browser pages: a list of calls and a page for placing test calls. `shared.mjs` is the logic both use. `live.mjs` is the live transcript logic (hosted version only). |
+| Server | `server/` | `worker.mjs` is the hosted version (Cloudflare Workers). `server.mjs` is the laptop version, which also serves two browser pages: a list of calls and a page for placing test calls. `shared.mjs` is the logic both use. `live.mjs` is the live transcript logic (hosted version only). `calendar.mjs` is the calendar check (hosted version only): whether a time a caller asks for is clear, and what the assistant may say about it. |
 | Checks | `tests/` | `verdict-dryrun.mjs`: eight written conversations with the verdict and priority each should get, no call placed. `scripted-calls.mjs`: a second voice agent phones the assistant and plays 20 callers. `live-proxy.mjs`: the live transcript plumbing, on the laptop. |
 | Records | `DECISIONS.md`, `NUMBERS.md` | Every choice with its trade-off, and every measurement with how it was taken. Keep both current. |
 
@@ -49,6 +49,7 @@ The short version of each choice. The full entries are in `DECISIONS.md`.
 - **Interrupt the opening line.** The voice platform plays it to the end. Everything after can be interrupted. So the opening line is one short sentence.
 - **Let you step in mid call.** The voice platform gives no way to steer a call while it is running. This would need our own voice pipeline.
 - **Show the conversation live without a detour.** The voice platform gives no access to a running call. It can be told that our server is its language model, so the server sees each line as it is said and the app shows it. That works on real calls, but it means the assistant's replies come from a free model (Qwen on Groq, with a Cloudflare model as backup) instead of the platform's own. See entry 14 in `DECISIONS.md`.
+- **Check a time without a pause, or tell a caller your schedule.** With the calendar switch on, the assistant can say a time "should work" or "may not work" and offer one other time. It never says why and never confirms. Working that out adds a pause, and the main model's free plan allows 100 requests a day. See entry 20 in `DECISIONS.md`.
 - **Guarantee the notification.** It waits inside the app for three minutes. If Android closes the app first, the call is in the list but no notification is shown. A push service would fix this.
 - **Promise it works on every phone and network.** It is tested on one Pixel 8a, Android 17, Airtel. Forwarding relies on the network treating a cut call as busy.
 - **Promise "end call" works forever.** Android marked it as deprecated in Android 10 and offers ordinary apps nothing in its place.
@@ -78,6 +79,7 @@ The short version of each choice. The full entries are in `DECISIONS.md`.
 node agent/setup.mjs                 # push the assistant's settings to Bolna
 node tests/verdict-dryrun.mjs        # check verdict and priority rules, no call placed
 node tests/live-proxy.mjs            # check the live transcript plumbing on the laptop, no call, no cost
+node tests/calendar.mjs              # check the calendar arithmetic and rules; add LIVE=1 to also ask the real model
 node server/server.mjs               # laptop server and browser test page on port 8787
 cd server && npx wrangler deploy --config wrangler.local.toml   # update the hosted server
 node tests/scripted-calls.mjs        # place the scripted phone calls and score them (costs a few cents each)

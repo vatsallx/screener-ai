@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        com.screenerai.data.Busy.sync(this)
         resumeTick++
     }
 }

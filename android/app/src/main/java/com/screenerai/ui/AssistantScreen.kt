@@ -13,7 +13,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.screenerai.data.Busy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +63,25 @@ fun AssistantScreen(status: SetupStatus, padding: PaddingValues) {
                 ListRow("Check") { forwardingCheck(context) }
                 Hairline()
                 ListRow("Turn off") { forwardingOff(context) }
+            }
+        }
+
+        item {
+            GroupLabel("Calendar")
+            var on by remember { mutableStateOf(Busy.isOn(context)) }
+            val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                if (granted) { Busy.setOn(context, true); on = true }
+            }
+            ListRow(
+                "Check times callers ask for",
+                "Should work, or may not. Never why, never a yes.",
+                trailing = if (on) "On" else "Off", trailingColor = if (on) Good else Muted,
+            ) {
+                when {
+                    on -> { Busy.setOn(context, false); on = false }
+                    Busy.allowed(context) -> { Busy.setOn(context, true); on = true }
+                    else -> ask.launch(Manifest.permission.READ_CALENDAR)
+                }
             }
         }
 
