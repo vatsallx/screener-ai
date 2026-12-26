@@ -1,5 +1,5 @@
 // Creates or updates the Screener AI voice agent on Bolna, and the questions
-// Bolna answers after each call (caller name, purpose, verdict).
+// Bolna answers after each call (caller name, purpose, summary, verdict, priority).
 //
 // Run from the repo root:  node agent/setup.mjs
 // Needs BOLNA_API_KEY in .env. Writes BOLNA_AGENT_ID back into .env.
@@ -75,8 +75,9 @@ const agentBody = {
             language: "hi",
             stream: true,
             // How long the caller must be quiet before the agent treats them as
-            // finished. 400 was cutting people off mid thought.
-            endpointing: 800,
+            // finished, in thousandths of a second. 400 cut people off mid thought,
+            // and 800 still jumped in between a caller's name and their reason.
+            endpointing: 1000,
             hinglish_mode: true,
             context:
               "A phone call in India answered by an assistant that takes a message. Callers say their name, " +
@@ -122,6 +123,8 @@ const agentBody = {
 // ---- Questions answered after each call ------------------------------------
 
 const CATEGORY = "Screening";
+// The model that reads the finished transcript and answers the questions below.
+const EXTRACTION_MODEL = "gpt-5.4-mini";
 const extractions = [
   {
     name: "Caller Name",
@@ -196,10 +199,18 @@ for (const e of extractions) {
     await bolna("PUT", `/dispositions/${found.id}`, e);
     console.log(`Updated extraction: ${e.name}`);
   } else {
-    // The model is set once for the whole group of questions, when the group is first created.
-    await bolna("POST", "/dispositions/", { ...e, agent_id: agentId, category: CATEGORY, model: "gpt-5.4-mini" });
+    // A new group of questions takes its model from the first question created in it.
+    await bolna("POST", "/dispositions/", { ...e, agent_id: agentId, category: CATEGORY, model: EXTRACTION_MODEL });
     console.log(`Created extraction: ${e.name}`);
   }
+}
+// The model belongs to the group of questions, not to each question. Make sure
+// an existing group is on the current model too.
+const after = await bolna("GET", `/dispositions/?agent_id=${agentId}`);
+const group = (after.agent_dispositions || []).find((d) => d.category === CATEGORY);
+if (group && group.category_id && group.model !== EXTRACTION_MODEL) {
+  await bolna("PATCH", `/extraction-categories/${group.category_id}`, { model: EXTRACTION_MODEL });
+  console.log(`Moved the after-call questions to ${EXTRACTION_MODEL}`);
 }
 // ---- Answer the virtual number with this agent --------------------------------
 
