@@ -23,7 +23,7 @@ Unknown numbers are a daily tax in India: loan offers, credit cards, couriers, a
 |---|---|---|
 | App | `android/` | Kotlin with Jetpack Compose. `call/` holds the three files that touch phone calls: `ScreeningService` (hears about the call), `CallPopup` (the popup and ending the call), `ResultNotifier` (the notification). `ui/` holds the three screens. `data/Calls.kt` reads from the server. |
 | Voice assistant | `agent/` | `prompt.md` is what the assistant is told. `setup.mjs` creates or updates the assistant on Bolna, including the five questions answered after each call. Run it after any change. |
-| Server | `server/` | `worker.mjs` is the hosted version (Cloudflare Workers). `server.mjs` is the laptop version, which also serves a browser page for test calls. `shared.mjs` is the logic both use. |
+| Server | `server/` | `worker.mjs` is the hosted version (Cloudflare Workers). `server.mjs` is the laptop version, which also serves a browser page for test calls. `shared.mjs` is the logic both use. `live.mjs` is the live transcript logic (hosted version only). |
 | Checks | `tests/verdict-dryrun.mjs` | Eight written conversations with the verdict and priority each should get. No call is placed. Run it after changing the rules. |
 | Records | `DECISIONS.md`, `NUMBERS.md` | Every choice with its trade-off, and every measurement with how it was taken. Keep both current. |
 
@@ -47,7 +47,8 @@ The short version of each choice. The full entries are in `DECISIONS.md`.
 ## What it cannot do, and why
 
 - **Interrupt the opening line.** The voice platform plays it to the end. Everything after can be interrupted. So the opening line is one short sentence.
-- **Show the conversation live, or let you step in.** The voice platform gives no access to a call while it is running. This would need our own voice pipeline.
+- **Let you step in mid call.** The voice platform gives no way to steer a call while it is running. This would need our own voice pipeline.
+- **Show the conversation live: being tried on the `live-transcript` branch.** The voice platform gives no access to a running call, but it can be told that our server is its language model, so the server sees each line as it is said. Built and checked on a laptop; not yet proven on a real call. See entry 13 in `DECISIONS.md`.
 - **Guarantee the notification.** It waits inside the app for three minutes. If Android closes the app first, the call is in the list but no notification is shown. A push service would fix this.
 - **Promise it works on every phone and network.** It is tested on one Pixel 8a, Android 17, Airtel. Forwarding relies on the network treating a cut call as busy.
 - **Promise "end call" works forever.** Android marked it as deprecated in Android 10 and offers ordinary apps nothing in its place.
@@ -76,6 +77,7 @@ The short version of each choice. The full entries are in `DECISIONS.md`.
 ```bash
 node agent/setup.mjs                 # push the assistant's settings to Bolna
 node tests/verdict-dryrun.mjs        # check verdict and priority rules, no call placed
+node tests/live-proxy.mjs            # check the live transcript plumbing on the laptop, no call, no cost
 node server/server.mjs               # laptop server and browser test page on port 8787
 cd server && npx wrangler deploy     # update the hosted server
 cd android && ./gradlew :app:assembleDebug && adb install -r app/build/outputs/apk/debug/app-debug.apk

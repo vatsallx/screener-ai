@@ -91,6 +91,15 @@ You need an Android phone, a Bolna account with an Indian virtual number, and a 
 
 To try the assistant from a browser without a phone call, run `node server/server.mjs` and open `http://127.0.0.1:8787/test`.
 
+## Live transcript (experimental, on the `live-transcript` branch)
+
+While the AI is talking, the app can show the conversation line by line. The voice platform is told that this project's server is its language model; the server passes each question to the real model, hands the answer straight back, and keeps a copy of the lines. It is checked on a laptop (`node tests/live-proxy.mjs`) and not yet on a real call. It needs your own OpenAI key, which is billed separately from Bolna.
+
+1. From `server/`: `npx wrangler secret put LLM_PROXY_TOKEN` (make up a long random string) and `npx wrangler secret put UPSTREAM_API_KEY` (your OpenAI key), then `npx wrangler deploy`.
+2. In Bolna's dashboard: Settings, Integrations, LLM, Custom LLM, Add model. Model name `gpt-4.1-mini`, endpoint URL your server's address followed by `/llm/v1`, API key the `LLM_PROXY_TOKEN` you made up.
+3. Put the same endpoint URL in `.env` as `LIVE_LLM_URL` and run `node agent/setup.mjs`.
+4. Rebuild and install the app. To switch it off again, empty `LIVE_LLM_URL` and run `node agent/setup.mjs`.
+
 ## History
 
 I built the first version in November 2024 with Cursor, at a startup where I worked. It proved the hard part on a real phone: a popup over an incoming call, on the lock screen, that could hand the caller to an AI.

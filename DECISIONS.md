@@ -67,6 +67,21 @@ Each entry: the question, the options, what we picked, why, and what we gave up.
 - **Why:** Bolna's documentation lists no way to read or steer a call while it is running. A screened call lasts about 30 seconds, so the result arrives almost as fast.
 - **Gave up:** stepping in while the caller is still on the line. This would need our own voice pipeline in place of Bolna.
 
+### 13. Live transcript, by sitting in the language model's seat
+- **Status:** built on the `live-transcript` branch and checked on a laptop with a pretend language model. Not yet tried on a real call. This entry replaces the "result when the call ends" half of entry 12 only if the real call test passes; steering the AI mid call is still not possible.
+- **What changed since entry 12:** Bolna still gives no way to read a running call. But it lets an agent use a "custom" language model: any web address that speaks OpenAI's protocol. Every time the caller finishes a sentence, Bolna sends that address the whole conversation so far and asks for the AI's next line.
+- **Options:** build our own voice pipeline; or give Bolna our own server's address as the language model, have the server pass each question to the real model and hand the answer straight back, and keep a copy of the lines as they pass.
+- **Picked:** our server in the language model's seat. The app shows a "Live" card on top of the call list and asks the server for new lines once a second, only while the app is on screen and a call is expected or under way. After "Send to AI" the app opens itself so the card is in view.
+- **Why:** it needs no new service and no new spending. The replies still come from the same model (gpt-4.1-mini), so the assistant should sound the same.
+- **Where the lines are kept:** in a Durable Object (one small single-copy program with its own SQLite database, on Cloudflare's free plan), not in the key-value store the finished calls use. The key-value store can be up to a minute behind after a write and allows one write a second to the same key on the free plan; a live transcript needs a read to see the write just before it.
+- **Gave up:**
+  - Every reply now makes one extra hop through our server. On a laptop the hop added about 13 thousandths of a second before the first word; the real figure, over the internet, is not measured yet. If the AI is slower or sounds worse in Hindi or English, this is dropped.
+  - A second bill and a second key: the language model is now paid for on our own OpenAI account instead of being inside Bolna's per-minute price. Whether Bolna's price falls to match is not confirmed. **This is new spending and needs a yes before it is switched on.**
+  - The AI's opening line and the caller's first sentence only appear together, once the caller has finished that first sentence, because that is the first time Bolna asks the model anything.
+  - The server cannot tell the moment a call ends. The card stays for up to 45 seconds after the last line.
+  - Only one live call is kept at a time, and it is replaced by the next. Fine for one person.
+  - The words on screen are what the model wrote. If the caller talks over the AI, the line is shortened to what was actually spoken only when the next line arrives.
+
 ## Tested on the phone
 
 Google Pixel 8a, Android 17 (API level 37), security patch October 2026. Carrier: Airtel. Tested 25 Dec 2026.
