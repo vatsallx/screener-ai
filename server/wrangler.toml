@@ -1,13 +1,15 @@
 # Settings for the hosted server on Cloudflare Workers.
-# Deploy from the repo root:  npx wrangler deploy --config server/wrangler.toml
+# This is the template. Copy it to wrangler.local.toml, fill in the two values
+# marked PUT_YOUR, then from this folder run:
+#   npx wrangler deploy --config wrangler.local.toml
 name = "screener-ai"
 main = "worker.mjs"
 compatibility_date = "2026-12-01"
 workers_dev = true
 
 [vars]
-BOLNA_AGENT_ID = "802f8575-222c-4b62-bd4e-a8cea774fc21"
+BOLNA_AGENT_ID = "PUT_YOUR_BOLNA_AGENT_ID_HERE"
 
 [[kv_namespaces]]
 binding = "CALLS"
-id = "ab6f3a7991084e2eb79352cc267045a2"
+id = "PUT_YOUR_KV_NAMESPACE_ID_HERE"
