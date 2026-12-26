@@ -21,6 +21,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.screenerai.data.LiveWatch
 
 /**
  * The popup shown over an incoming call from an unknown number.
@@ -102,7 +103,12 @@ object CallPopup {
                 val ended = context.getSystemService(TelecomManager::class.java).endCall()
                 Log.d(TAG, "endCall() returned $ended")
                 // The caller is now on their way to the AI. Tell the user what it finds.
-                if (ended) ResultNotifier.watch(context, number)
+                if (ended) {
+                    ResultNotifier.watch(context, number)
+                    // The conversation is about to start. Tell the app's list
+                    // screen to look for it, so it can be read live.
+                    LiveWatch.expect()
+                }
             } catch (e: Exception) {
                 Log.e(TAG, "endCall() failed: ${e.message}")
             }
