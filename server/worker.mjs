@@ -65,7 +65,9 @@ export default {
 
       if (pathname === "/api/calls") {
         const store = await loadAndSync(env, false);
-        return json(200, { calls: listCalls(store).map(({ conversation, ...rest }) => forApp(rest)) });
+        // Calls that have been hidden are kept in the store under "hidden".
+        const hidden = (await env.CALLS.get("hidden", "json")) || [];
+        return json(200, { calls: listCalls(store, hidden).map(({ conversation, ...rest }) => forApp(rest)) });
       }
 
       const one = pathname.match(/^\/api\/calls\/([0-9a-f-]{8,64})$/);
