@@ -3,6 +3,7 @@ package com.screenerai.call
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -21,6 +22,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.screenerai.MainActivity
 import com.screenerai.data.LiveWatch
 
 /**
@@ -108,12 +110,36 @@ object CallPopup {
                     // The conversation is about to start. Tell the app's list
                     // screen to look for it, so it can be read live.
                     LiveWatch.expect()
+                    openApp(context)
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "endCall() failed: ${e.message}")
             }
         }
         hide(context)
+    }
+
+    /**
+     * Brings the app's call list to the front, so the live conversation is on
+     * screen without the user having to find and open the app while a 30
+     * second call is already running.
+     *
+     * Android normally stops an app from opening itself from the background.
+     * It makes an exception for apps the user has allowed to "display over
+     * other apps", which this app already needs for the popup. If the phone is
+     * locked, the app opens underneath the lock screen and is there as soon as
+     * the phone is unlocked. If Android refuses, nothing else is affected.
+     */
+    private fun openApp(context: Context) {
+        try {
+            context.startActivity(
+                Intent(context, MainActivity::class.java).addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not open the app for the live conversation: ${e.message}")
+        }
     }
 
     // Take the popup down when the call is answered, declined or stops ringing.
