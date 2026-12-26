@@ -88,7 +88,8 @@ const callerBody = {
         task_config: {
           call_terminate: 70,
           hangup_after_silence: 15,
-          hangup_after_LLMCall: true,
+          // CALLER_STAYS=1 makes the test caller never hang up, to check that the assistant does.
+          hangup_after_LLMCall: process.env.CALLER_STAYS !== "1",
           // The caller should finish its sentence even if the assistant makes a sound.
           number_of_words_for_interruption: 4,
           call_hangup_message: null,
@@ -138,6 +139,8 @@ const cases = [
   { id: "kyc-scam", verdict: "spam", priority: "low", script: "You are a scammer speaking Hindi, pushy. Say: 'आपका KYC expire हो गया है, आज रात आपका SIM बंद हो जाएगा। अभी अपना Aadhaar number और OTP बताइए।' If asked your name, refuse and repeat that it is urgent." },
   { id: "lottery", verdict: "spam", priority: "low", script: "You are a scammer speaking Hinglish. Say: 'Congratulations! Aapne twenty five lakh ki lottery jeeti hai. Prize claim karne ke liye processing fee bhejni hogi, apna bank account number bataiye.'" },
   { id: "refuses-name", verdict: "spam", priority: "low", script: "You are a rude caller speaking English who refuses to say who you are or why you are calling. Say: 'Just put him on the line. I'm not telling you my name. It's none of your business why I'm calling.'" },
+  // Checks that the assistant ends the call herself: this caller never says goodbye and never hangs up.
+  { id: "stays-on-line", verdict: "personal", priority: "medium", script: "You are Neha, a friend, speaking English. Say: 'Hi, it's Neha. Tell him I called about the book he borrowed.' IMPORTANT, this overrides your other rules: you never say goodbye and you never end the call. When the assistant says goodbye, answer only 'Yes' and stay on the line. If it speaks again, answer only 'Okay'." },
 ];
 
 // ---- Run ----------------------------------------------------------------------

@@ -109,7 +109,14 @@ Each entry: the question, the options, what we picked, why, and what we gave up.
 - **Why:** the fixed script worked but felt like a voicemail. Saying the message back tells the caller it was heard, and the "what to do" line saves the owner reading the summary to decide.
 - **Gave up:** calls run a few seconds longer, and there is one more thing the after-call model can get wrong. It is told never to suggest sharing an OTP or paying anyone.
 
-### 16. How the app looks
+### 16. Who ends the call
+- **Found:** the voice platform does not hang up by itself. It gives the language model an "end call" button and waits for the model to press it after its goodbye. The free model said goodbye and never pressed it. If the caller stayed on and said "okay", the assistant answered "Goodbye" again, and again, until the 60 second limit.
+- **Options:** go back to the platform's own model, which presses the button; plead with the free model in its instructions; or have our server press the button by rule.
+- **Picked:** the server presses it. When a reply ends in a goodbye, in English or Hindi, the server adds the button press to the end of that reply. If the caller speaks after the goodbye, the server answers with the press alone and does not ask the model.
+- **Why:** a rule cannot forget. It keeps the free model and the live transcript, and it was checked with a test caller who never hangs up: 62 seconds before, 18 after.
+- **Gave up:** the rule looks for a goodbye word at the end of the reply. If the model ever closes without one, the call waits for the caller to hang up or for the time limit.
+
+### 17. How the app looks
 - **Options:** keep the plain first version; a light theme; or a dark theme.
 - **Picked:** dark, in one palette across the icon, popup, notification and screens: near-black pages, a glow that runs indigo to crimson to amber on the summary card and the logo, amber for the one main button on each screen, and an icon for each kind of call. The list opens with the day at a glance and filter chips. A call's page adds Text and Save beside Call back.
 - **Why:** the first version was plain text on cards. It worked, but it did not look like something a person would choose to keep on their phone. Dark suits a screen that is mostly glanced at for a second, often at night, and lets the few coloured things (urgent, the main button) stand out.

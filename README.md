@@ -81,7 +81,7 @@ These shaped the product more than anything else.
 ## Checks
 
 - **Written conversations.** `node tests/verdict-dryrun.mjs` runs eight written conversations through the after-call questions. No call is placed.
-- **Scripted phone calls.** `node tests/scripted-calls.mjs` has a second voice agent phone the assistant and play 20 callers in English, Hindi and a mix: loan and credit card pitches, couriers, a rider at the gate, friends and family, a hospital, an OTP scam, a caller who says nothing. Each call is scored against the kind and urgency it should get. Each costs a few cents.
+- **Scripted phone calls.** `node tests/scripted-calls.mjs` has a second voice agent phone the assistant and play 21 callers in English, Hindi and a mix: loan and credit card pitches, couriers, a rider at the gate, friends and family, a hospital, an OTP scam, a caller who says nothing, and one who never hangs up. Each call is scored against the kind and urgency it should get. Each costs a few cents.
 - **Live plumbing.** `node tests/live-proxy.mjs` checks the server's stand-in for the language model on a laptop, with a pretend model. No call, no cost.
 
 ## Numbers
@@ -97,10 +97,10 @@ First readings from one phone over two evenings, not averages. The full table, w
 | Fixed cost | 5 US dollars a month for the virtual number |
 | Kind of call right, on eight written conversations | 8 of 8 |
 | Urgency right, on seven written conversations | 7 of 7 |
-| Kind of call right, on 20 scripted phone calls | 16 of 20 |
-| Urgency right, on 20 scripted phone calls | 15 of 20 |
+| Kind of call right, on 21 scripted phone calls | 21 of 21 (16 of 20 on the first run) |
+| Urgency right, on 21 scripted phone calls | 21 of 21 (15 of 20 on the first run) |
 
-Most of the scripted misses had one cause: the assistant closed the call before the caller had given their reason. It has since been told to wait longer and never to close on a name alone. The full set of 20 has not been re-run since; the calls placed one at a time after the change were scored correctly.
+The first run's misses had one main cause: the assistant closed the call before the caller had given their reason. It was told to wait longer and never to close on a name alone, and the set was run again. One run of 21 is a small sample; the score will move.
 
 ## Limits
 
@@ -109,7 +109,7 @@ Most of the scripted misses had one cause: the assistant closed the call before 
 - Forwarding depends on your mobile network treating a declined call as "busy". Airtel does. Other networks are untested.
 - While forwarding is on, every call you decline or miss goes to the assistant, not only the ones you send.
 - The caller cannot interrupt the assistant's opening line, only what it says after.
-- The assistant still sometimes starts to speak while a caller is pausing mid-sentence. It stops when they carry on.
+- The assistant still starts to speak while a caller is pausing mid-sentence: 12 times across the last 21 scripted calls. It stops when they carry on.
 - You can watch the conversation but cannot step in while the caller is on the line. The voice platform has no way to do that.
 - The free language model allows a limited number of replies a minute. When that runs out, the server switches to a backup model, which is slower.
 - The result notification waits inside the app for up to three minutes. If Android closes the app in that time, the call is simply in the list when you next open it.

@@ -36,7 +36,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 import { bolnaClient, syncStore, listCalls, forApp } from "./shared.mjs";
-import { linesFrom, tidy, hear, reply, view, replyCollector } from "./live.mjs";
+import { linesFrom, tidy, hear, reply, view, replyCollector, saysGoodbye, endCallEvents } from "./live.mjs";
 
 const json = (status, data) =>
   new Response(JSON.stringify(data), {
@@ -153,6 +153,27 @@ async function llm(request, env, ctx, pathname) {
   // are taken out, so the model does not start copying its own half sentences.
   if (spoken) body.messages = tidy(body.messages);
 
+  // Ending the call. The voice platform does not hang up by itself: it hands
+  // the model an "end_call" button and waits for the model to press it after
+  // its goodbye. The free model says goodbye and never presses it, so the
+  // assistant kept answering "Goodbye." to every "okay" until the time limit.
+  // So the button is pressed here, by rule, not left to the model:
+  //   - if the assistant has already said goodbye and the caller speaks again,
+  //     answer with the button press alone, without asking the model;
+  //   - if the model's new reply ends in a goodbye, add the button press to
+  //     the end of it (see pressEndCall, below).
+  const canEnd = spoken && (body.tools || []).some((x) => x && x.function && x.function.name === "end_call");
+  if (canEnd) {
+    const lastReply = [...(body.messages || [])].reverse().find((m) => m.role === "assistant" && typeof m.content === "string");
+    const lastOne = (body.messages || [])[(body.messages || []).length - 1];
+    if (lastReply && lastOne && lastOne.role === "user" && saysGoodbye(lastReply.content)) {
+      ctx.waitUntil(liveStore(env).heard(said).catch(() => null));
+      const encoder = new TextEncoder();
+      const lines = endCallEvents(`chatcmpl-${crypto.randomUUID()}`, body.model).map((e) => `data: ${JSON.stringify(e)}\n\n`).join("") + "data: [DONE]\n\n";
+      return new Response(encoder.encode(lines), { status: 200, headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-store" } });
+    }
+  }
+
   // Send the question to the real model first: any wait here is silence on
   // the phone line.
   // For testing the backup on its own: a request can ask to skip the first model.
@@ -224,7 +245,51 @@ async function llm(request, env, ctx, pathname) {
       if (expected !== null && text) await liveStore(env).replied(expected, text).catch(() => {});
     })()
   );
-  return new Response(toCaller, { status: upstream.status, headers });
+  return new Response(canEnd ? toCaller.pipeThrough(pressEndCall()) : toCaller, { status: upstream.status, headers });
+}
+
+// Passes the model's answer through as it arrives, and watches the words go
+// by. If the finished answer ends in a goodbye and the model did not press
+// "end_call" itself, the press is added just before the answer's last piece.
+function pressEndCall() {
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  let waiting = "";
+  let text = "";
+  let pressed = false;
+  const handle = (event, controller) => {
+    const data = event.startsWith("data: ") ? event.slice(6).trim() : null;
+    let piece = null;
+    if (data && data !== "[DONE]") {
+      try { piece = JSON.parse(data); } catch { piece = null; }
+    }
+    const choice = piece && piece.choices && piece.choices[0];
+    if (choice && choice.delta) {
+      if (typeof choice.delta.content === "string") text += choice.delta.content;
+      if (choice.delta.tool_calls) pressed = true;
+    }
+    if (choice && choice.finish_reason === "stop" && !pressed && saysGoodbye(text)) {
+      pressed = true;
+      const [press, done] = endCallEvents(piece.id, piece.model);
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify(press)}\n\n`));
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ ...piece, choices: done.choices })}\n\n`));
+      return;
+    }
+    controller.enqueue(encoder.encode(event + "\n\n"));
+  };
+  return new TransformStream({
+    transform(chunk, controller) {
+      waiting += decoder.decode(chunk, { stream: true });
+      let cut;
+      while ((cut = waiting.indexOf("\n\n")) !== -1) {
+        handle(waiting.slice(0, cut), controller);
+        waiting = waiting.slice(cut + 2);
+      }
+    },
+    flush(controller) {
+      if (waiting.trim()) handle(waiting, controller);
+    },
+  });
 }
 
 // Ask the backup model, and hand its answer back in the same shape the first

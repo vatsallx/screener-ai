@@ -127,7 +127,18 @@ const agentBody = {
           call_terminate: 60,
           hangup_after_silence: 12,
           hangup_after_LLMCall: true,
-          interruptible_hangup_message: true,
+          // When to hang up. After each reply the platform asks this question of
+          // the conversation so far. Without it, a caller who said "yes" or
+          // "okay" after the goodbye was answered again and the call dragged on.
+          call_cancellation_prompt:
+            "You decide whether this phone call is finished. It is finished if the assistant's most recent " +
+            "message says goodbye in any language, for example ends with 'Goodbye.' or 'नमस्ते।'. " +
+            "It is also finished if the caller has said goodbye or that they have nothing more to add. " +
+            "A caller answering 'yes', 'okay' or 'thank you' after the assistant's goodbye does not reopen the call. " +
+            "Otherwise it is not finished.",
+          // Once the goodbye has started, the call ends. If this were on, any
+          // sound from the caller during the goodbye would cancel the hang-up.
+          interruptible_hangup_message: false,
           // How long the assistant waits, after the caller stops, before it
           // replies, in thousandths of a second. This is what stops it jumping in
           // when a caller says their name, pauses, and then says why they called.

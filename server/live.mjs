@@ -139,3 +139,26 @@ export function replyCollector() {
     get sawDone() { return done; },
   };
 }
+
+// ---- Ending the call ------------------------------------------------------------
+
+// Does this reply end with a goodbye? English or Hindi, with or without a
+// full stop. Only the end counts: "Goodbye" in the middle of a sentence does not.
+export function saysGoodbye(text) {
+  return /(good\s?bye|bye|नमस्ते|अलविदा)\s*[.!।]*\s*$/i.test(String(text || "").trim());
+}
+
+// The two pieces that press the voice platform's "end_call" button, in the
+// streaming format the platform expects from a language model: the press
+// itself, then the piece that says the answer is finished.
+export function endCallEvents(id, model) {
+  const base = { id, object: "chat.completion.chunk", created: Math.floor(Date.now() / 1000), model };
+  const press = {
+    index: 0, id: "call_end", type: "function",
+    function: { name: "end_call", arguments: JSON.stringify({ reason: "conversation_complete" }) },
+  };
+  return [
+    { ...base, choices: [{ index: 0, delta: { role: "assistant", tool_calls: [press] }, finish_reason: null }] },
+    { ...base, choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }] },
+  ];
+}
