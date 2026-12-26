@@ -30,6 +30,30 @@ function textOf(content) {
   return "";
 }
 
+// A reply the caller talked over arrives here as a half sentence ("Thank").
+// Left in, the model starts copying the habit and answers in half sentences
+// itself. So before asking the model, take those out and join the caller's
+// pieces on either side into one line. The opening line always stays.
+const ENDS_A_SENTENCE = /[.?!।॥…"')\]]\s*$/;
+export function tidy(messages) {
+  const out = [];
+  let seenAssistant = false;
+  for (const m of Array.isArray(messages) ? messages : []) {
+    if (m?.role === "assistant" && typeof m.content === "string") {
+      const first = !seenAssistant;
+      seenAssistant = true;
+      if (!first && !ENDS_A_SENTENCE.test(m.content)) continue;
+    }
+    const last = out[out.length - 1];
+    if (m?.role === "user" && last?.role === "user" && typeof m.content === "string" && typeof last.content === "string") {
+      out[out.length - 1] = { ...last, content: `${last.content} ${m.content}` };
+    } else {
+      out.push(m);
+    }
+  }
+  return out;
+}
+
 // Pick the spoken lines out of a request. The system prompt (our instructions
 // to the AI) and anything empty are left out: only what was said on the call.
 export function linesFrom(messages) {

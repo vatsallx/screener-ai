@@ -30,11 +30,12 @@
 //   UPSTREAM_API_KEY           secret: our key for the real language model
 //   UPSTREAM_BASE_URL          plain setting: where the real language model lives
 //   UPSTREAM_MODEL             plain setting: which model to ask for (optional)
+//   BACKUP_MODEL               plain setting: a Cloudflare-run model to fall back on (optional)
 //   LIVE                       the small store the live conversation is kept in
 
 import { DurableObject } from "cloudflare:workers";
 import { bolnaClient, syncStore, listCalls, forApp } from "./shared.mjs";
-import { linesFrom, hear, reply, view, replyCollector } from "./live.mjs";
+import { linesFrom, tidy, hear, reply, view, replyCollector } from "./live.mjs";
 
 const json = (status, data) =>
   new Response(JSON.stringify(data), {
@@ -140,15 +141,22 @@ async function llm(request, env, ctx, pathname) {
     return json(400, { error: { message: "The request was not JSON" } });
   }
   if (env.UPSTREAM_MODEL) body.model = env.UPSTREAM_MODEL;
+  // What the app shows is the conversation exactly as it was said.
+  const said = linesFrom(body.messages);
 
   // Only the spoken conversation is streamed. The voice platform may also ask
   // side questions in one piece (for example "should I hang up now?"). Those
   // are passed on like any other but are not lines of the call.
   const spoken = body.stream === true;
+  // What the model is asked is a tidied copy: replies the caller talked over
+  // are taken out, so the model does not start copying its own half sentences.
+  if (spoken) body.messages = tidy(body.messages);
 
   // Send the question to the real model first: any wait here is silence on
   // the phone line.
-  const asked = fetch(`${env.UPSTREAM_BASE_URL.replace(/\/+$/, "")}/chat/completions`, {
+  // For testing the backup on its own: a request can ask to skip the first model.
+  const backupOnly = spoken && env.AI && env.BACKUP_MODEL && request.headers.get("x-use-backup") === "1";
+  const asked = backupOnly ? Promise.resolve(new Response(null, { status: 429 })) : fetch(`${env.UPSTREAM_BASE_URL.replace(/\/+$/, "")}/chat/completions`, {
     method: "POST",
     headers: { Authorization: `Bearer ${env.UPSTREAM_API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -159,11 +167,17 @@ async function llm(request, env, ctx, pathname) {
   // for: it happens while the model is thinking.
   let heard = null;
   if (spoken) {
-    heard = liveStore(env).heard(linesFrom(body.messages)).catch(() => null);
+    heard = liveStore(env).heard(said).catch(() => null);
     ctx.waitUntil(heard);
   }
 
-  const upstream = await asked;
+  let upstream = await asked;
+  // The free tier of the first model allows only so many words a minute, and a
+  // single call can use that up. When it says "too many" (429) or fails, ask
+  // the same question of the backup model that Cloudflare runs for us.
+  if (spoken && env.AI && env.BACKUP_MODEL && (upstream.status === 429 || upstream.status >= 500)) {
+    upstream = await askBackup(env, body).catch(() => upstream);
+  }
 
   const headers = {
     "Content-Type": upstream.headers.get("Content-Type") || "application/json",
@@ -198,6 +212,62 @@ async function llm(request, env, ctx, pathname) {
     })()
   );
   return new Response(toCaller, { status: upstream.status, headers });
+}
+
+// Ask the backup model, and hand its answer back in the same shape the first
+// model uses (OpenAI's streaming format), so nothing downstream can tell.
+async function askBackup(env, body) {
+  const stream = await env.AI.run(env.BACKUP_MODEL, {
+    messages: body.messages,
+    max_tokens: body.max_tokens || 100,
+    temperature: body.temperature ?? 0.2,
+    // This model thinks before answering unless told not to. Thinking is
+    // silence on the phone line, so it is switched off.
+    chat_template_kwargs: { enable_thinking: false },
+    stream: true,
+  });
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  const id = "chatcmpl-backup-" + Date.now();
+  const chunk = (delta, finish = null) =>
+    encoder.encode(
+      "data: " +
+        JSON.stringify({ id, object: "chat.completion.chunk", created: Math.floor(Date.now() / 1000), model: env.BACKUP_MODEL, choices: [{ index: 0, delta, finish_reason: finish }] }) +
+        "\n\n"
+    );
+  let tail = "";
+  let ended = false;
+  const reshape = new TransformStream({
+    start(controller) {
+      controller.enqueue(chunk({ role: "assistant", content: "" }));
+    },
+    transform(value, controller) {
+      tail += decoder.decode(value, { stream: true });
+      let at;
+      while ((at = tail.indexOf("\n")) >= 0) {
+        const line = tail.slice(0, at).trim();
+        tail = tail.slice(at + 1);
+        if (!line.startsWith("data:")) continue;
+        const data = line.slice(5).trim();
+        if (data === "[DONE]") continue;
+        try {
+          const parsed = JSON.parse(data);
+          // Cloudflare's models answer in one of two shapes. Accept both.
+          const piece = typeof parsed.response === "string" ? parsed.response : parsed.choices?.[0]?.delta?.content;
+          if (typeof piece === "string" && piece) controller.enqueue(chunk({ content: piece }));
+        } catch {
+          // Not JSON. Ignore it.
+        }
+      }
+    },
+    flush(controller) {
+      if (ended) return;
+      ended = true;
+      controller.enqueue(chunk({}, "stop"));
+      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+    },
+  });
+  return new Response(stream.pipeThrough(reshape), { status: 200, headers: { "Content-Type": "text/event-stream" } });
 }
 
 export default {
