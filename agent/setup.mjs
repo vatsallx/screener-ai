@@ -74,9 +74,9 @@ const agentBody = {
             model: "saaras:v4",
             language: "hi",
             stream: true,
-            // How long the caller must be quiet before the agent treats them as
-            // finished, in thousandths of a second. 400 cut people off mid thought,
-            // and 800 still jumped in between a caller's name and their reason.
+            // Bolna ignores this setting for this speech recogniser, which decides
+            // for itself when a sentence has ended. The wait that matters is
+            // incremental_delay, further down.
             endpointing: 1000,
             hinglish_mode: true,
             context:
@@ -105,6 +105,11 @@ const agentBody = {
           hangup_after_silence: 12,
           hangup_after_LLMCall: true,
           interruptible_hangup_message: true,
+          // How long the assistant waits, after the caller stops, before it
+          // replies, in thousandths of a second. This is what stops it jumping in
+          // when a caller says their name, pauses, and then says why they called.
+          // At 0.9 seconds it still jumped in. Longer feels slow on every reply.
+          incremental_delay: 1500,
           // The agent stops talking as soon as the caller says one word.
           number_of_words_for_interruption: 1,
           // The agent says its own goodbye, so no extra closing line is added.
