@@ -92,7 +92,7 @@ object ResultNotifier {
         )
         val notification = Notification.Builder(context, channel)
             .setSmallIcon(com.screenerai.R.drawable.ic_stat_screener)
-            .setColor(0xFF5B4FE9.toInt())
+            .setColor(0xFF2E1E91.toInt())
             .setContentTitle("$label  ·  ${call.title}")
             .setContentText(call.shortLine)
             // Pulled down, the notification also says what the AI suggests doing.

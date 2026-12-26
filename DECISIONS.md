@@ -87,7 +87,7 @@ Each entry: the question, the options, what we picked, why, and what we gave up.
 - **Gave up:** nothing in money. The recording lives on Bolna, so it lasts only as long as Bolna keeps it.
 
 ### 14. Live transcript, by sitting in the language model's seat
-- **Status:** on the `live-transcript` branch only. Checked on a laptop with a pretend language model. This entry replaces the "result when the call ends" half of entry 12 only if it holds up on real calls; steering the AI mid call is still not possible.
+- **Status:** merged into the main version on 26 Dec 2026 after it held up on real phone calls: the lines appeared in the app second by second and matched the voice platform's own transcript. Steering the AI mid call is still not possible.
 - **What changed since entry 12:** Bolna still gives no way to read a running phone call. But it lets an agent use a "custom" language model: any web address that speaks OpenAI's protocol. Every time the caller finishes a sentence, Bolna sends that address the whole conversation so far and asks for the AI's next line.
 - **Options:** build our own voice pipeline; or give Bolna our own server's address as the language model, have the server pass each question to a real model and hand the answer straight back, and keep a copy of the lines as they pass.
 - **Picked:** our server in the language model's seat. The app shows a "Live" card on top of the call list and asks the server for new lines once a second, only while the app is on screen and a call is expected or under way. After "Send to AI" the app opens itself so the card is in view.
@@ -110,9 +110,10 @@ Each entry: the question, the options, what we picked, why, and what we gave up.
 - **Gave up:** calls run a few seconds longer, and there is one more thing the after-call model can get wrong. It is told never to suggest sharing an OTP or paying anyone.
 
 ### 16. How the app looks
-- **Picked:** one visual style across the icon, popup, notification and screens: an indigo to violet sweep, white cards on soft shadows, and an icon for each kind of call. The list opens with the day at a glance and filter chips. A call's page adds Text and Save beside Call back.
-- **Why:** the first version was plain text on cards. It worked, but it did not look like something a person would choose to keep on their phone.
-- **Gave up:** nothing in size: the icons are drawn in code, so no icon library was added.
+- **Options:** keep the plain first version; a light theme; or a dark theme.
+- **Picked:** dark, in one palette across the icon, popup, notification and screens: near-black pages, a glow that runs indigo to crimson to amber on the summary card and the logo, amber for the one main button on each screen, and an icon for each kind of call. The list opens with the day at a glance and filter chips. A call's page adds Text and Save beside Call back.
+- **Why:** the first version was plain text on cards. It worked, but it did not look like something a person would choose to keep on their phone. Dark suits a screen that is mostly glanced at for a second, often at night, and lets the few coloured things (urgent, the main button) stand out.
+- **Gave up:** the app ignores the phone's own light or dark setting. The icons are drawn in code, so no icon library was added.
 
 ## Tested on the phone
 

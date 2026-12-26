@@ -43,7 +43,8 @@ object CallPopup {
     private var callback: TelephonyCallback? = null
     private var timeout: Runnable? = null
 
-    fun show(context: Context, number: String) = main.post {
+    // preview = true is the "Try the popup" button: no call is ringing, so there is no call to watch.
+    fun show(context: Context, number: String, preview: Boolean = false) = main.post {
         if (!Settings.canDrawOverlays(context)) {
             Log.w(TAG, "Popup not shown: 'display over other apps' is off")
             return@post
@@ -72,7 +73,7 @@ object CallPopup {
         try {
             context.getSystemService(WindowManager::class.java).addView(popup, params)
             view = popup
-            watchForCallEnd(context)
+            if (preview) giveUpAfterAWhile(context) else watchForCallEnd(context)
             Log.d(TAG, "Popup shown")
         } catch (e: Exception) {
             Log.e(TAG, "Popup could not be shown: ${e.message}")
@@ -196,10 +197,11 @@ object CallPopup {
     }
 
     private fun buildView(context: Context, number: String): View = with(context) {
-        val brand = 0xFF5B4FE9.toInt()
+        val brand = 0xFF2E1E91.toInt()
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(Color.WHITE, dp(28))
+            // A thin outline, so the dark popup stands apart from a dark call screen behind it.
+            background = rounded(0xFF15121F.toInt(), dp(28)).apply { setStroke(dp(1), 0xFF3A3552.toInt()) }
             elevation = dp(16).toFloat()
             setPadding(dp(20), dp(18), dp(20), dp(20))
         }
@@ -220,24 +222,24 @@ object CallPopup {
         }, LinearLayout.LayoutParams(dp(26), dp(26)))
         header.addView(TextView(this).apply {
             text = "Screener"
-            setTextColor(0xFF0B1024.toInt())
+            setTextColor(0xFFF5F3FA.toInt())
             textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
             setPadding(dp(8), 0, 0, 0)
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         header.addView(TextView(this).apply {
             text = "Unknown caller"
-            setTextColor(0xFFA15C07.toInt())
+            setTextColor(0xFFEBAE39.toInt())
             textSize = 12f
             typeface = Typeface.DEFAULT_BOLD
-            background = rounded(0xFFFFF1D6.toInt(), dp(20))
+            background = rounded(0x33EBAE39.toInt(), dp(20))
             setPadding(dp(10), dp(4), dp(10), dp(4))
         })
         card.addView(header)
 
         card.addView(TextView(this).apply {
             text = number.ifBlank { "Hidden number" }
-            setTextColor(0xFF0B1024.toInt())
+            setTextColor(0xFFF5F3FA.toInt())
             textSize = 28f
             typeface = Typeface.DEFAULT_BOLD
             letterSpacing = -0.01f
@@ -245,7 +247,7 @@ object CallPopup {
         })
         card.addView(TextView(this).apply {
             text = "Not in your contacts. Let the AI find out who it is and what they want."
-            setTextColor(0xFF6B7285.toInt())
+            setTextColor(0xFFA9A5B8.toInt())
             textSize = 14f
             setLineSpacing(dp(2).toFloat(), 1f)
             setPadding(0, dp(2), 0, dp(16))
@@ -259,18 +261,18 @@ object CallPopup {
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF4338CA.toInt(), brand, 0xFF9B5CF6.toInt())
+                GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(brand, 0xFF9D2A69.toInt(), 0xFFC32C53.toInt())
             ).apply { cornerRadius = dp(18).toFloat() }
             setPadding(dp(16), dp(16), dp(16), dp(16))
             setOnClickListener { sendToAi(context, number) }
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         buttons.addView(TextView(this).apply {
             text = "Not now"
-            setTextColor(0xFF3A4157.toInt())
+            setTextColor(0xFFC4C0D2.toInt())
             textSize = 16f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            background = rounded(0xFFF1F2F6.toInt(), dp(18))
+            background = rounded(0xFF211D30.toInt(), dp(18))
             setPadding(dp(20), dp(16), dp(20), dp(16))
             setOnClickListener { hide(context) }
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {

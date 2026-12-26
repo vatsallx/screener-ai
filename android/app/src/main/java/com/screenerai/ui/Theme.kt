@@ -12,10 +12,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -39,27 +40,47 @@ import java.time.format.DateTimeFormatter
 
 // ---- The brand: colours ---------------------------------------------------------
 
-val Ink = Color(0xFF0B1024)
-val Body = Color(0xFF3A4157)
-val Muted = Color(0xFF6B7285)
-val Line = Color(0xFFE9EBF2)
-val Paper = Color(0xFFF5F6FA)
-val Brand = Color(0xFF5B4FE9)
-val BrandDeep = Color(0xFF4338CA)
-val BrandLight = Color(0xFF9B5CF6)
-val BrandSoft = Color(0xFFEFEEFE)
-val Urgent = Color(0xFFE5484D)
-val Good = Color(0xFF12A150)
-val Accent = Brand
+// The app is dark: near-black pages, slightly lifted cards, light text.
+val Night = Color(0xFF07050F)
+val Paper = Night
+val CardFill = Color(0xFF15121F)
+val Raised = Color(0xFF211D30)
+val Ink = Color(0xFFF5F3FA)
+val Body = Color(0xFFC4C0D2)
+val Muted = Color(0xFF8D889E)
+val Line = Color(0xFF282438)
+// The palette is "Molten Edge": deep indigo cooling from amber through crimson.
+val Brand = Color(0xFF2E1E91)
+val Magenta = Color(0xFF9D2A69)
+val Crimson = Color(0xFFC32C53)
+val Amber = Color(0xFFEBAE39)
+// Indigo is too dark to read on a dark page, so text and icons use this lighter violet.
+val Violet = Color(0xFFA394FF)
+val BrandSoft = Color(0xFF1D1740)
+val Urgent = Color(0xFFE5456B)
+val Good = Color(0xFF3DD68C)
+val Accent = Violet
 
-/** The indigo to violet sweep used on the logo and the summary card. */
-val BrandSweep = Brush.linearGradient(listOf(BrandDeep, Brand, BrandLight))
+/** The molten sweep, indigo to amber, used on the logo and the main button. */
+val BrandSweep = Brush.linearGradient(listOf(Brand, Magenta, Crimson, Amber))
 
-private val Colors = lightColorScheme(
-    primary = Brand,
-    onPrimary = Color.White,
+/** A near-black panel with a molten glow rising from one corner. Used for the summary card. */
+fun Modifier.molten(): Modifier = drawBehind {
+    drawRect(Color(0xFF05020D))
+    drawRect(
+        Brush.radialGradient(
+            0f to Amber, 0.22f to Crimson, 0.45f to Magenta, 0.72f to Brand, 1f to Color.Transparent,
+            center = Offset(size.width * 1.02f, size.height * 1.15f),
+            radius = size.width * 0.95f,
+        )
+    )
+}
+
+private val Colors = darkColorScheme(
+    primary = Amber,
+    onPrimary = Night,
     background = Paper,
-    surface = Color.White,
+    surface = CardFill,
     onBackground = Ink,
     onSurface = Ink,
     outlineVariant = Line,
@@ -67,10 +88,7 @@ private val Colors = lightColorScheme(
 
 // Headings are set tight and heavy; body text is left alone.
 private val Type = Typography().let {
-    it.copy(
-        bodyLarge = it.bodyLarge.copy(color = Ink),
-        titleLarge = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
-    )
+    it.copy(titleLarge = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp))
 }
 
 @Composable
@@ -140,11 +158,11 @@ object Glyph {
 
 /** Background and text colour for each kind of call. */
 fun verdictColors(verdict: String): Pair<Color, Color> = when (verdict) {
-    "spam" -> Color(0xFFFDE8E8) to Color(0xFFC22F2F)
-    "sales" -> Color(0xFFFFF1D6) to Color(0xFFA15C07)
-    "delivery" -> Color(0xFFDFF1FF) to Color(0xFF0B63B6)
-    "personal" -> Color(0xFFDDF7E8) to Color(0xFF0B7A45)
-    else -> Color(0xFFEDEEF3) to Color(0xFF545B6E)
+    "spam" -> Color(0x29FF6B7D) to Color(0xFFFF6B7D)
+    "sales" -> Color(0x29EBAE39) to Amber
+    "delivery" -> Color(0x295CB8FF) to Color(0xFF5CB8FF)
+    "personal" -> Color(0x293DD68C) to Good
+    else -> Raised to Body
 }
 
 fun verdictLabel(verdict: String): String = when (verdict) {

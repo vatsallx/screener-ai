@@ -90,8 +90,8 @@ fun SetupScreen(resumeTick: Int, onBack: () -> Unit, padding: PaddingValues) {
                     color = Muted, fontSize = 15.sp,
                 )
                 // A bar that fills as the switches are turned on.
-                Box(Modifier.padding(top = 12.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(BrandSoft)) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(done / 4f).background(if (status.complete) Good else Brand))
+                Box(Modifier.padding(top = 12.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(Raised)) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(done / 4f).background(if (status.complete) Good else Amber))
                 }
             }
             item {
@@ -150,7 +150,7 @@ fun SetupScreen(resumeTick: Int, onBack: () -> Unit, padding: PaddingValues) {
                     )
                     val number = BuildConfig.FORWARDING_NUMBER
                     if (number.isBlank()) {
-                        Text("No forwarding number was set when this app was built.", color = Color(0xFFB42318), fontSize = 14.sp)
+                        Text("No forwarding number was set when this app was built.", color = Urgent, fontSize = 14.sp)
                     } else {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = { dial(context, "**004*$number#") }) { Text("Turn on") }
@@ -169,7 +169,7 @@ fun SetupScreen(resumeTick: Int, onBack: () -> Unit, padding: PaddingValues) {
                     )
                     OutlinedButton(
                         enabled = status.popup,
-                        onClick = { CallPopup.show(context.applicationContext, "+91 90000 00000") },
+                        onClick = { CallPopup.show(context.applicationContext, "+91 90000 00000", preview = true) },
                     ) { Text("Show popup") }
                 }
             }
@@ -179,7 +179,7 @@ fun SetupScreen(resumeTick: Int, onBack: () -> Unit, padding: PaddingValues) {
 
 @Composable
 private fun Panel(content: @Composable () -> Unit) {
-    Surface(modifier = Modifier.fillMaxWidth().softShadow(), shape = RoundedCornerShape(20.dp), color = Color.White) {
+    Surface(modifier = Modifier.fillMaxWidth().softShadow(), shape = RoundedCornerShape(20.dp), color = CardFill, border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
         Column(Modifier.padding(18.dp)) { content() }
     }
 }

@@ -179,10 +179,10 @@ async function llm(request, env, ctx, pathname) {
   // away and asks again with the whole sentence. The model is already working
   // during the wait, so the gap is not added on top of its thinking time.
   // A caller who has only said a word or two ("It's Karan.") has almost
-  // certainly not finished, so the gap is doubled for those.
+  // certainly not finished, so the gap is tripled for those.
   const lastSaid = said.length && said[said.length - 1].role === "caller" ? said[said.length - 1].message : "";
   const fewWords = lastSaid.split(/\s+/).filter(Boolean).length <= 3;
-  const gap = spoken ? Math.min((Number(env.LISTEN_GAP_MS) || 0) * (fewWords ? 2 : 1), 3000) : 0;
+  const gap = spoken ? Math.min((Number(env.LISTEN_GAP_MS) || 0) * (fewWords ? 3 : 1), 3000) : 0;
   if (gap) await new Promise((r) => setTimeout(r, gap));
   let upstream = await asked;
   // The free tier of the first model allows only so many words a minute, and a

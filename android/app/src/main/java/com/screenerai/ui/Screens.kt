@@ -69,7 +69,7 @@ private val CardShape = RoundedCornerShape(20.dp)
 /** A white card with a soft shadow. Every block on every screen sits in one. */
 @Composable
 private fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Surface(modifier = modifier.fillMaxWidth().softShadow(), shape = CardShape, color = Color.White, content = content)
+    Surface(modifier = modifier.fillMaxWidth().softShadow(), shape = CardShape, color = CardFill, border = BorderStroke(1.dp, Line), content = content)
 }
 
 @Composable
@@ -186,12 +186,12 @@ private fun TopBar(setupComplete: Boolean, onSetup: () -> Unit) {
             "Screener", fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp,
             modifier = Modifier.padding(start = 10.dp).weight(1f),
         )
-        val tint = if (setupComplete) Good else Color(0xFFB45309)
+        val tint = if (setupComplete) Good else Amber
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .background(Color.White)
+                .background(CardFill)
                 .clickable(onClick = onSetup)
                 .padding(start = 10.dp, end = 12.dp, top = 7.dp, bottom = 7.dp),
         ) {
@@ -211,9 +211,9 @@ private fun TodayCard(calls: List<ScreenedCall>) {
     val needYou = today.count { it.priority == "high" }
     val quiet = today.count { it.priority == "low" }
     val seconds = today.sumOf { it.durationSeconds ?: 0 }
-    Box(Modifier.fillMaxWidth().softShadow(24).clip(RoundedCornerShape(24.dp)).background(BrandSweep).padding(20.dp)) {
+    Box(Modifier.fillMaxWidth().softShadow(24).clip(RoundedCornerShape(24.dp)).molten().padding(20.dp)) {
         Column {
-            Text("TODAY", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold)
+            Text("TODAY", color = Amber, fontSize = 12.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 when (today.size) {
                     0 -> "All quiet so far"
@@ -242,7 +242,7 @@ private fun TodayCard(calls: List<ScreenedCall>) {
 
 @Composable
 private fun Stat(value: String, label: String, modifier: Modifier) {
-    Column(modifier.background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 10.dp)) {
+    Column(modifier.background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 10.dp)) {
         Text(value, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Text(label, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -257,11 +257,11 @@ private fun FilterRow(selected: String, calls: List<ScreenedCall>, onSelect: (St
             val count = calls.count { matches(it, name) }
             Text(
                 if (name == "All") "All" else "$name  $count",
-                color = if (on) Color.White else Body,
+                color = if (on) Night else Body,
                 fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(if (on) Ink else Color.White)
+                    .background(if (on) Ink else CardFill)
                     .clickable { onSelect(name) }
                     .padding(horizontal = 14.dp, vertical = 8.dp),
             )
@@ -295,7 +295,7 @@ private fun LiveCard(live: LiveCall?) {
     )
     Surface(
         modifier = Modifier.fillMaxWidth().softShadow(),
-        shape = CardShape, color = Color.White, border = BorderStroke(1.5.dp, Urgent.copy(alpha = 0.35f)),
+        shape = CardShape, color = CardFill, border = BorderStroke(1.5.dp, Urgent.copy(alpha = 0.35f)),
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -343,7 +343,7 @@ private fun CallRow(call: ScreenedCall, onClick: () -> Unit) {
                 )
             }
         }
-        Icon(Glyph.Chevron, contentDescription = null, tint = Color(0xFFC3C7D3), modifier = Modifier.padding(start = 4.dp, top = 10.dp).size(20.dp))
+        Icon(Glyph.Chevron, contentDescription = null, tint = Muted, modifier = Modifier.padding(start = 4.dp, top = 10.dp).size(20.dp))
     }
 }
 
@@ -368,7 +368,7 @@ fun BackBar(label: String, onBack: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 6.dp).clip(RoundedCornerShape(50)).clickable(onClick = onBack),
     ) {
-        Box(Modifier.size(38.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(38.dp).background(CardFill, CircleShape), contentAlignment = Alignment.Center) {
             Icon(Glyph.Back, contentDescription = "Back", tint = Ink, modifier = Modifier.size(20.dp))
         }
         Text(label, color = Body, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp, end = 14.dp))
@@ -427,7 +427,7 @@ private fun CallDetail(call: ScreenedCall) {
         if (call.nextStep != null) item {
             // The AI's suggestion, first, because it is what the person came for.
             Row(
-                Modifier.fillMaxWidth().clip(CardShape).background(if (call.priority == "high") Color(0xFFFDE8E8) else BrandSoft).padding(16.dp),
+                Modifier.fillMaxWidth().clip(CardShape).background(if (call.priority == "high") Urgent.copy(alpha = 0.16f) else BrandSoft).padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
@@ -435,7 +435,7 @@ private fun CallDetail(call: ScreenedCall) {
                     contentAlignment = Alignment.Center,
                 ) { Icon(Glyph.Bolt, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp)) }
                 Column(Modifier.padding(start = 12.dp)) {
-                    Text("WHAT TO DO", color = if (call.priority == "high") Urgent else Brand, fontSize = 11.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
+                    Text("WHAT TO DO", color = if (call.priority == "high") Urgent else Violet, fontSize = 11.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
                     Text(call.nextStep, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 23.sp)
                 }
             }
@@ -462,7 +462,7 @@ private fun CallDetail(call: ScreenedCall) {
                 val urgent = call.priority == "high"
                 Read(
                     "How soon", priorityLabel(call.priority), Glyph.Bolt,
-                    if (urgent) Color(0xFFFDE8E8) else Color(0xFFEDEEF3), if (urgent) Urgent else Color(0xFF545B6E), Modifier.weight(1f),
+                    if (urgent) Urgent.copy(alpha = 0.16f) else Raised, if (urgent) Urgent else Body, Modifier.weight(1f),
                 )
             }
         }
@@ -486,15 +486,15 @@ private fun Action(label: String, icon: ImageVector, primary: Boolean, modifier:
         modifier = modifier
             .then(if (primary) Modifier else Modifier.softShadow(16))
             .clip(RoundedCornerShape(16.dp))
-            .background(if (primary) Brand else Color.White)
+            .background(if (primary) Amber else CardFill)
             .clickable(onClick = onClick)
             .height(52.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = if (primary) Color.White else Brand, modifier = Modifier.size(18.dp))
+        Icon(icon, contentDescription = null, tint = if (primary) Night else Violet, modifier = Modifier.size(18.dp))
         Text(
-            label, color = if (primary) Color.White else Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+            label, color = if (primary) Night else Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(start = 7.dp),
         )
     }
@@ -503,7 +503,7 @@ private fun Action(label: String, icon: ImageVector, primary: Boolean, modifier:
 /** One of the AI's judgements: a small icon, what it is about, and the answer. */
 @Composable
 private fun Read(label: String, value: String, icon: ImageVector, tint: Color, text: Color, modifier: Modifier) {
-    Surface(modifier = modifier.softShadow(), shape = CardShape, color = Color.White) {
+    Surface(modifier = modifier, shape = CardShape, color = CardFill, border = BorderStroke(1.dp, Line)) {
         Column(Modifier.padding(16.dp)) {
             Box(Modifier.size(32.dp).background(tint, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(icon, contentDescription = null, tint = text, modifier = Modifier.size(16.dp))
@@ -572,23 +572,23 @@ private fun RecordingPlayer(callId: String) {
             Label("Recording")
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(46.dp).clip(CircleShape).background(Brand).clickable { toggle() },
+                    Modifier.size(46.dp).clip(CircleShape).background(Amber).clickable { toggle() },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         if (state == "playing") Glyph.Pause else Glyph.Play,
                         contentDescription = if (state == "playing") "Pause" else "Play",
-                        tint = Color.White, modifier = Modifier.size(22.dp).alpha(if (state == "loading") 0.5f else 1f),
+                        tint = Night, modifier = Modifier.size(22.dp).alpha(if (state == "loading") 0.5f else 1f),
                     )
                 }
                 Column(Modifier.padding(start = 14.dp).weight(1f)) {
                     // The track, filled up to where the playback has reached.
-                    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(BrandSoft)) {
+                    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(Raised)) {
                         Box(
                             Modifier
                                 .fillMaxHeight()
                                 .fillMaxWidth(if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f)
-                                .background(Brand)
+                                .background(Amber)
                         )
                     }
                     Text(
@@ -632,7 +632,7 @@ private fun Bubble(message: String, fromCaller: Boolean) {
             Modifier
                 .widthIn(max = 280.dp)
                 .background(
-                    if (fromCaller) Color(0xFFF1F2F6) else Brand,
+                    if (fromCaller) Raised else Brand,
                     RoundedCornerShape(
                         topStart = 18.dp, topEnd = 18.dp,
                         bottomStart = if (fromCaller) 5.dp else 18.dp,
