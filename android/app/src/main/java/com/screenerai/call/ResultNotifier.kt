@@ -91,10 +91,12 @@ object ResultNotifier {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val notification = Notification.Builder(context, channel)
-            .setSmallIcon(android.R.drawable.sym_action_chat)
+            .setSmallIcon(com.screenerai.R.drawable.ic_stat_screener)
+            .setColor(0xFF5B4FE9.toInt())
             .setContentTitle("$label  ·  ${call.title}")
             .setContentText(call.shortLine)
-            .setStyle(Notification.BigTextStyle().bigText(call.shortLine))
+            // Pulled down, the notification also says what the AI suggests doing.
+            .setStyle(Notification.BigTextStyle().bigText(listOfNotNull(call.shortLine, call.nextStep?.let { "What to do: $it" }).joinToString("\n")))
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()

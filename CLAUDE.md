@@ -13,7 +13,7 @@ Unknown numbers are a daily tax in India: loan offers, credit cards, couriers, a
 3. **You tap Send to AI.** The app ends the ringing call.
 4. **The mobile network forwards the caller.** Call forwarding for busy, unanswered and unreachable calls was switched on during setup, so a call you cut goes to a virtual number.
 5. **The AI answers** on that number. It says it is an AI taking a message, asks who is calling and why, asks one follow-up at most, and hangs up within a minute.
-6. **After the call, the AI fills in five things:** caller name, purpose, a two-line summary, a verdict (spam, sales, delivery, personal, unsure) and a priority (high, medium, low).
+6. **After the call, the AI fills in six things:** caller name, purpose, a two-line summary, what to do next, a verdict (spam, sales, delivery, personal, unsure) and a priority (high, medium, low).
 7. **The server copies the finished call** from the voice platform and keeps it.
 8. **The app asks the server**, shows a notification, and lists the call with its transcript and a Call back button.
 
@@ -22,8 +22,8 @@ Unknown numbers are a daily tax in India: loan offers, credit cards, couriers, a
 | Part | Folder | What to know |
 |---|---|---|
 | App | `android/` | Kotlin with Jetpack Compose. `call/` holds the three files that touch phone calls: `ScreeningService` (hears about the call), `CallPopup` (the popup and ending the call), `ResultNotifier` (the notification). `ui/` holds the screens: the list and one call in `Screens.kt`, setup in `SetupScreen.kt`. `data/Calls.kt` reads from the server. |
-| Voice assistant | `agent/` | `prompt.md` is what the assistant is told. `setup.mjs` creates or updates the assistant on Bolna, including the five questions answered after each call. Run it after any change. |
-| Server | `server/` | `worker.mjs` is the hosted version (Cloudflare Workers). `server.mjs` is the laptop version, which also serves two browser pages: a list of calls and a page for placing test calls. `shared.mjs` is the logic both use. |
+| Voice assistant | `agent/` | `prompt.md` is what the assistant is told. `setup.mjs` creates or updates the assistant on Bolna, including the six questions answered after each call. Run it after any change. |
+| Server | `server/` | `worker.mjs` is the hosted version (Cloudflare Workers). `server.mjs` is the laptop version, which also serves two browser pages: a list of calls and a page for placing test calls. `shared.mjs` is the logic both use. `live.mjs` is the live transcript logic (hosted version only). |
 | Checks | `tests/verdict-dryrun.mjs` | Eight written conversations with the verdict and priority each should get. No call is placed. Run it after changing the rules. |
 | Records | `DECISIONS.md`, `NUMBERS.md` | Every choice with its trade-off, and every measurement with how it was taken. Keep both current. |
 
@@ -47,7 +47,8 @@ The short version of each choice. The full entries are in `DECISIONS.md`.
 ## What it cannot do, and why
 
 - **Interrupt the opening line.** The voice platform plays it to the end. Everything after can be interrupted. So the opening line is one short sentence.
-- **Show the conversation live, or let you step in.** The voice platform shows a live transcript for browser test calls only. For a forwarded phone call it documents no way to read or steer the call while it is running.
+- **Let you step in mid call.** The voice platform gives no way to steer a call while it is running. This would need our own voice pipeline.
+- **Show the conversation live: being tried on the `live-transcript` branch.** The voice platform gives no access to a running call, but it can be told that our server is its language model, so the server sees each line as it is said. Built and checked on a laptop; not yet proven on a real call. See entry 14 in `DECISIONS.md`.
 - **Guarantee the notification.** It waits inside the app for three minutes. If Android closes the app first, the call is in the list but no notification is shown. A push service would fix this.
 - **Promise it works on every phone and network.** It is tested on one Pixel 8a, Android 17, Airtel. Forwarding relies on the network treating a cut call as busy.
 - **Promise "end call" works forever.** Android marked it as deprecated in Android 10 and offers ordinary apps nothing in its place.
@@ -76,6 +77,7 @@ The short version of each choice. The full entries are in `DECISIONS.md`.
 ```bash
 node agent/setup.mjs                 # push the assistant's settings to Bolna
 node tests/verdict-dryrun.mjs        # check verdict and priority rules, no call placed
+node tests/live-proxy.mjs            # check the live transcript plumbing on the laptop, no call, no cost
 node server/server.mjs               # laptop server and browser test page on port 8787
 cd server && npx wrangler deploy --config wrangler.local.toml   # update the hosted server
 node tests/scripted-calls.mjs        # place the scripted phone calls and score them (costs a few cents each)

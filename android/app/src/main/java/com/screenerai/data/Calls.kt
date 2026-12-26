@@ -1,5 +1,8 @@
 package com.screenerai.data
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.setValue
 import com.screenerai.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -30,6 +33,8 @@ data class ScreenedCall(
     val callerNumber: String?,
     val callerName: String?,
     val purpose: String?,
+    /** What the AI suggests doing about the call, in a few words. Missing on older calls. */
+    val nextStep: String? = null,
     val verdict: String,
     /** How soon the user needs to know: "high", "medium" or "low". Null on older calls. */
     val priority: String?,
@@ -54,6 +59,39 @@ data class ScreenedCall(
             ?: "The caller did not leave a message."
 }
 
+/**
+ * The call the AI is on right now, as far as the server has heard it.
+ * [active] is true while lines are still arriving.
+ */
+data class LiveCall(val active: Boolean, val lines: List<Turn>)
+
+/**
+ * Remembers that the user has just tapped "Send to AI", so the app knows a
+ * live conversation is about to start and is worth watching for.
+ *
+ * Why this is needed: the app only asks the server "is anything live?" every
+ * second when it has a reason to. Asking all day would waste battery and data.
+ */
+object LiveWatch {
+    /** How long after "Send to AI" the app keeps looking for the conversation. */
+    private const val WATCH_FOR_MS = 3 * 60_000L
+
+    /** Clock time (in milliseconds) until which a live call is expected. 0 means none. */
+    var expectedUntil by mutableLongStateOf(0L)
+        private set
+
+    fun expect() {
+        expectedUntil = System.currentTimeMillis() + WATCH_FOR_MS
+    }
+
+    /** The conversation has been seen and has ended: stop looking. */
+    fun done() {
+        expectedUntil = 0L
+    }
+
+    val expecting: Boolean get() = System.currentTimeMillis() < expectedUntil
+}
+
 /** Reads screened calls from the Screener AI server. */
 object CallsApi {
 
@@ -72,11 +110,28 @@ object CallsApi {
     /** The app's secret, sent with every request so only this app can read the calls. */
     fun authHeaders(): Map<String, String> = mapOf("Authorization" to "Bearer " + BuildConfig.APP_TOKEN)
 
-    private fun get(path: String): String {
+    /**
+     * The conversation happening right now, if there is one. Asked once a
+     * second while the user is watching, so it gives up quickly: a late answer
+     * is no use, the next one is a second away.
+     */
+    suspend fun live(): LiveCall = withContext(Dispatchers.IO) {
+        val json = JSONObject(get("/api/live", readTimeoutMs = 4_000))
+        val lines = json.optJSONArray("lines")
+        LiveCall(
+            active = json.optBoolean("active", false),
+            lines = if (lines == null) emptyList() else List(lines.length()) {
+                val line = lines.getJSONObject(it)
+                Turn(fromCaller = line.optString("role") == "caller", message = line.optString("message"))
+            },
+        )
+    }
+
+    private fun get(path: String, readTimeoutMs: Int = 20_000): String {
         val connection = URL(BuildConfig.SERVER_URL + path).openConnection() as HttpURLConnection
         connection.setRequestProperty("Authorization", "Bearer " + BuildConfig.APP_TOKEN)
         connection.connectTimeout = 5_000
-        connection.readTimeout = 20_000
+        connection.readTimeout = readTimeoutMs
         try {
             if (connection.responseCode != 200) error("Server answered ${connection.responseCode}")
             return connection.inputStream.bufferedReader().use { it.readText() }
@@ -97,6 +152,7 @@ object CallsApi {
             callerNumber = json.text("callerNumber"),
             callerName = json.text("callerName"),
             purpose = json.text("purpose"),
+            nextStep = json.text("nextStep")?.takeIf { it != "Not given" },
             verdict = json.text("verdict") ?: "unsure",
             priority = json.text("priority"),
             ready = json.optBoolean("ready", true),

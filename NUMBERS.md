@@ -18,6 +18,8 @@ Measured on a Google Pixel 8a (Android 17) on Airtel. Small sample: treat these 
 | Real forwarded calls with a sensible verdict | 2 of 3 | The first was marked "unsure" and led to the rule change below. The two after it were right. | 25 Dec 2026 |
 | Real forwarded calls with a sensible priority | 2 of 2 | One ordinary (medium), one where the caller said it was urgent (high) | 25 Dec 2026 |
 | Time from the call starting to the result notification | About 40 seconds | App log, one call of 19 seconds | 25 Dec 2026 |
+| Live transcript: delay our server adds before the AI's first word | About 13 thousandths of a second, on a laptop | `node tests/live-proxy.mjs`: 40 requests straight to a pretend language model against 40 through our server run locally. Not a real call and not over the internet: the real figure will be higher and is not measured yet. | 26 Dec 2026 |
+| Live transcript: time for a new line to be readable by the app | 10 to 15 thousandths of a second after the AI finishes the line, on a laptop | Same test, three turns | 26 Dec 2026 |
 
 ## Notes
 - The first real caller gave her name and said she just wanted to talk. The verdict rule treated "no reason given" as unsure. The rule now counts a named caller with nothing to sell as personal. The written check has a case for this.

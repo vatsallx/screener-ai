@@ -40,7 +40,7 @@ Each entry: the question, the options, what we picked, why, and what we gave up.
 - **Why:** the voice is the first thing a caller, or someone watching the demo, notices. Sarvam stays for listening because callers in India switch between Hindi and English mid sentence.
 - **Gave up:** cost. The higher tier voice moves the whole agent from about 4 US cents a minute to about 6. Bolna charges in 30 second blocks, so every call so far, at 15 to 27 seconds, has cost a flat 3 cents. Bolna's own figure for what such a call uses is under 2 cents.
 - **Turn taking:** the agent waits 1.5 seconds after the caller stops before replying. At 0.9 it started its sign-off between a caller's name and their reason, which both the scripted calls and the owner's own test calls showed. It is also told not to thank or close until it has both who and why. Gave up: every reply is about half a second slower.
-- **Verdict:** decided after the call, not during it. Bolna reads the finished transcript and answers five fixed questions: caller name, purpose, a two line summary, a verdict chosen from five allowed answers (spam, sales, delivery, personal, unsure), and a priority (high, medium, low).
+- **Verdict:** decided after the call, not during it. Bolna reads the finished transcript and answers six fixed questions: caller name, purpose, a two line summary written to the owner as "you", what to do next in eight words or fewer, a verdict chosen from five allowed answers (spam, sales, delivery, personal, unsure), and a priority (high, medium, low).
 - **Why after the call:** the agent's only job on the call is to be short and polite. Judging the caller is a separate step, so the agent never tells someone they are spam.
 - **Call limits:** one follow up question at most, ask "are you still there?" after 7 seconds of silence and hang up after 12, hard stop at 60 seconds. The assistant is told to aim for under 45.
 
@@ -85,6 +85,34 @@ Each entry: the question, the options, what we picked, why, and what we gave up.
 - **Picked:** a play button on each call. The audio passes through our server.
 - **Why:** a transcript can mishear a name or miss a tone of voice. Bolna already keeps a recording of every call at no extra charge. Fetching it needs the Bolna key, which must stay off the phone, so the server fetches it and hands the audio on.
 - **Gave up:** nothing in money. The recording lives on Bolna, so it lasts only as long as Bolna keeps it.
+
+### 14. Live transcript, by sitting in the language model's seat
+- **Status:** on the `live-transcript` branch only. Checked on a laptop with a pretend language model. This entry replaces the "result when the call ends" half of entry 12 only if it holds up on real calls; steering the AI mid call is still not possible.
+- **What changed since entry 12:** Bolna still gives no way to read a running phone call. But it lets an agent use a "custom" language model: any web address that speaks OpenAI's protocol. Every time the caller finishes a sentence, Bolna sends that address the whole conversation so far and asks for the AI's next line.
+- **Options:** build our own voice pipeline; or give Bolna our own server's address as the language model, have the server pass each question to a real model and hand the answer straight back, and keep a copy of the lines as they pass.
+- **Picked:** our server in the language model's seat. The app shows a "Live" card on top of the call list and asks the server for new lines once a second, only while the app is on screen and a call is expected or under way. After "Send to AI" the app opens itself so the card is in view.
+- **Which model answers:** with a custom model Bolna no longer supplies the model, so we must. Picked Qwen 3.8 (27B) on Groq's free tier, so there is no new bill. Three free models were tried with the assistant's real instructions: this one gave its first word in about 0.2 seconds, replied correctly in Hindi and English, and kept the privacy rules. One alternative repeated a name the caller had said, which the rules forbid; another returned nothing in Hindi.
+- **A backup model:** Groq's free tier allows 8,000 tokens a minute, and each reply uses about 900, so one call can use it up. Two test calls ended with a model error that way. When Groq says "too many requests", the same model run by Cloudflare answers instead (free up to a daily allowance of roughly 250 replies, then it stops; it never bills).
+- **What sitting in this seat also allowed:** two fixes that are not possible on `main`. Replies the caller talked over are taken out before the model is asked, because the model had started copying its own half sentences. And each reply is held back 0.7 seconds (1.4 when the caller has said three words or fewer), so a caller who pauses after their name can carry on. The app still shows the conversation exactly as it was said.
+- **Where the lines are kept:** in a Durable Object (one small single-copy program with its own database, on Cloudflare's free plan), not in the key-value store the finished calls use. The key-value store can be up to a minute behind after a write, which is too slow for a live view.
+- **Gave up:**
+  - The replies now come from a different model than on `main` (Qwen instead of GPT-5.4 mini). If the AI sounds worse in Hindi or English, this is dropped.
+  - Every reply makes one extra hop through our server. On a laptop the hop added about 13 thousandths of a second; the real figure is in `NUMBERS.md` once measured.
+  - A free tier has limits on requests per minute and per day. Fine for one person; not for many.
+  - The AI's opening line and the caller's first sentence only appear together, once the caller has finished that first sentence, because that is the first time Bolna asks the model anything.
+  - The server cannot tell the moment a call ends. The card stays for up to 45 seconds after the last line.
+  - Only one live call is kept at a time, and it is replaced by the next.
+
+### 15. What the assistant says, and what it hands back
+- **Options:** a fixed script (ask who and why, say a set goodbye); or let it ask the one follow-up that fits the caller and close by repeating what it heard.
+- **Picked:** the second. A rider is asked where they are waiting, an urgent caller which number to call back, a friend whether to pass anything on, and a sales caller nothing. The closing line says the key detail back, using the caller's name. After the call the app also shows a short "what to do" line, such as "Go to the gate now".
+- **Why:** the fixed script worked but felt like a voicemail. Saying the message back tells the caller it was heard, and the "what to do" line saves the owner reading the summary to decide.
+- **Gave up:** calls run a few seconds longer, and there is one more thing the after-call model can get wrong. It is told never to suggest sharing an OTP or paying anyone.
+
+### 16. How the app looks
+- **Picked:** one visual style across the icon, popup, notification and screens: an indigo to violet sweep, white cards on soft shadows, and an icon for each kind of call. The list opens with the day at a glance and filter chips. A call's page adds Text and Save beside Call back.
+- **Why:** the first version was plain text on cards. It worked, but it did not look like something a person would choose to keep on their phone.
+- **Gave up:** nothing in size: the icons are drawn in code, so no icon library was added.
 
 ## Tested on the phone
 

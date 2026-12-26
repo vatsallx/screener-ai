@@ -1,5 +1,5 @@
 // Creates or updates the Screener AI voice agent on Bolna, and the questions
-// Bolna answers after each call (caller name, purpose, summary, verdict, priority).
+// Bolna answers after each call (caller name, purpose, summary, next step, verdict, priority).
 //
 // Run from the repo root:  node agent/setup.mjs
 // Needs BOLNA_API_KEY in .env. Writes BOLNA_AGENT_ID back into .env.
@@ -49,6 +49,31 @@ async function bolna(method, path, body) {
 // cannot cut it off, so every extra word is time the caller has to wait.
 const WELCOME = "Hi, this is an AI assistant taking a message. Who's calling, and what's it about?";
 
+// Which language model writes the assistant's replies.
+//
+// Normally Bolna talks to OpenAI itself. For the live transcript, Bolna is
+// told to use a "custom" model instead, at our own server's address
+// (LIVE_LLM_URL in .env). Our server passes each question on to a model we
+// choose (LIVE_LLM_MODEL) and keeps a copy of the lines, which is what the app
+// shows live. Leave LIVE_LLM_URL empty to go back to the normal set-up.
+//
+// Bolna must also be given the secret our server expects (LLM_PROXY_TOKEN).
+// That is registered once with Bolna, not here: see the README.
+const llmConfig = env.LIVE_LLM_URL
+  ? {
+      provider: "custom",
+      model: env.LIVE_LLM_MODEL,
+      base_url: env.LIVE_LLM_URL.replace(/\/+$/, ""),
+      family: env.LIVE_LLM_FAMILY || "openai",
+      max_tokens: 100,
+      temperature: 0.2,
+    }
+  : // temperature must be 1 on this model family. reasoning_effort "none" means the model
+    // answers straight away, which keeps the silence before each reply short.
+    { provider: "openai", model: "gpt-5.4-mini", max_tokens: 100, temperature: 1, reasoning_effort: "none", verbosity: "low" };
+if (env.LIVE_LLM_URL && !env.LIVE_LLM_MODEL) throw new Error("LIVE_LLM_URL is set but LIVE_LLM_MODEL is not");
+console.log(env.LIVE_LLM_URL ? "Language model: through our server (live transcript on)" : "Language model: OpenAI direct (live transcript off)");
+
 const agentBody = {
   agent_config: {
     agent_name: "Screener AI",
@@ -63,9 +88,7 @@ const agentBody = {
           llm_agent: {
             agent_type: "simple_llm_agent",
             agent_flow_type: "streaming",
-            // temperature must be 1 on this model family. reasoning_effort "none" means the model
-            // answers straight away, which keeps the silence before each reply short.
-            llm_config: { provider: "openai", model: "gpt-5.4-mini", max_tokens: 100, temperature: 1, reasoning_effort: "none", verbosity: "low" },
+            llm_config: llmConfig,
           },
           // Sarvam's speech to text is built for Indian languages and for
           // callers who mix Hindi and English in one sentence.
@@ -150,9 +173,20 @@ const extractions = [
   {
     name: "Summary",
     question:
-      "Write a summary for the person who was called, in at most two short sentences, in English. Say who rang and " +
+      "Write a note to the person who was called, in at most two short sentences, in English. Say who rang and " +
       "what they wanted, for example: 'Priya from QuickCash Finance called to offer a pre-approved personal loan.' " +
-      "Do not mention the assistant. If the caller said nothing, answer: 'The caller did not say anything.'",
+      "Speak to the person directly as 'you' and 'your': write 'Your mother wants to talk on WhatsApp', never " +
+      "'the user's mother' or 'the person'. Do not mention the assistant. If the caller said nothing, answer: " +
+      "'The caller did not say anything.'",
+    is_subjective: true,
+  },
+  {
+    name: "Next Step",
+    question:
+      "In at most eight words, in English, what should the person who was called do about this call? Start with a verb. " +
+      "Examples: 'Go to the gate now', 'Call Karan back about Saturday', 'Call the hospital back immediately', " +
+      "'Nothing to do. It was a sales call.', 'Ignore it. Likely a scam.' " +
+      "Never suggest sharing an OTP, a password or bank details, or paying anyone.",
     is_subjective: true,
   },
   {

@@ -9,7 +9,39 @@ workers_dev = true
 
 [vars]
 BOLNA_AGENT_ID = "PUT_YOUR_BOLNA_AGENT_ID_HERE"
+# Live transcript: where the real language model lives, and which model to ask
+# for. Any service that speaks the OpenAI protocol works. Neither is a secret.
+UPSTREAM_BASE_URL = "https://api.groq.com/openai/v1"
+UPSTREAM_MODEL = "qwen/qwen3.8-27b"
+# If the first model says "too many requests", the same model run by Cloudflare
+# answers instead. Free up to a daily allowance, then it simply stops.
+BACKUP_MODEL = "@cf/qwen/qwen3.8-27b"
+# Thousandths of a second to hold each reply back, so a caller who pauses can carry on.
+LISTEN_GAP_MS = "700"
 
 [[kv_namespaces]]
 binding = "CALLS"
 id = "PUT_YOUR_KV_NAMESPACE_ID_HERE"
+
+# ---- Live transcript ----------------------------------------------------------
+# The voice platform is pointed at this server as if it were the language model.
+# The server passes each question on to the real one. Its address and model name are the two UPSTREAM_ settings under [vars] above.
+
+# The two secrets are NOT written in this file. Set them once with:
+#   npx wrangler secret put LLM_PROXY_TOKEN    a long random string you make up; the
+#                                              voice platform sends it as its "API key"
+#   npx wrangler secret put UPSTREAM_API_KEY   your key for the real language model
+
+# Where the live conversation is kept: a Durable Object with its own small
+# database. Free plan. See the comment above "class LiveCall" in worker.mjs.
+[[durable_objects.bindings]]
+name = "LIVE"
+class_name = "LiveCall"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LiveCall"]
+
+# Lets the server ask Cloudflare's own models (used for BACKUP_MODEL).
+[ai]
+binding = "AI"

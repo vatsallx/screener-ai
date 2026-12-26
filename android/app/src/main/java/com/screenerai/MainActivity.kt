@@ -14,6 +14,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.screenerai.data.CallsApi
+import com.screenerai.data.LiveCall
+import com.screenerai.data.LiveWatch
+import kotlinx.coroutines.delay
 import com.screenerai.data.ScreenedCall
 import com.screenerai.ui.CallDetailScreen
 import com.screenerai.ui.CallListScreen
@@ -29,10 +32,24 @@ class MainActivity : ComponentActivity() {
     // Goes up by one every time the user returns to the app, so screens re-check their state.
     private var resumeTick by mutableIntStateOf(0)
 
+    // True only while the app is on screen. The live conversation is only
+    // fetched while someone can see it.
+    private var onScreen by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { ScreenerTheme { App(resumeTick) } }
+        setContent { ScreenerTheme { App(resumeTick, onScreen) } }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        onScreen = true
+    }
+
+    override fun onStop() {
+        super.onStop()
+        onScreen = false
     }
 
     override fun onResume() {
@@ -42,7 +59,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun App(resumeTick: Int) {
+private fun App(resumeTick: Int, onScreen: Boolean) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val setup = remember(resumeTick) { SetupStatus.read(context) }
@@ -74,6 +91,54 @@ private fun App(resumeTick: Int) {
 
     LaunchedEffect(resumeTick) { refresh() }
 
+    // The live conversation, if the AI is talking to a caller right now.
+    var live by remember { mutableStateOf<LiveCall?>(null) }
+
+    // Ask the server once a second, but only while the app is on screen AND
+    // there is a reason to: the user tapped "Send to AI" in the last three
+    // minutes, or the last answer said a call is live. Every time the app
+    // comes back on screen it asks once, which also covers opening the app
+    // part way through a call. This block restarts whenever either of the two
+    // values in the brackets changes, and stops by itself when the app is hidden.
+    LaunchedEffect(onScreen, LiveWatch.expectedUntil) {
+        if (!onScreen) {
+            live = null
+            return@LaunchedEffect
+        }
+        var wasActive = false
+        while (true) {
+            val now = try {
+                CallsApi.live()
+            } catch (e: Exception) {
+                null // No signal, or a server without this feature: show nothing.
+            }
+            live = now
+            val active = now?.active == true
+            if (wasActive && !active) {
+                // The conversation has just ended. Stop looking, and reload the
+                // list: the finished call will be in it shortly.
+                LiveWatch.done()
+                refresh()
+            }
+            wasActive = active
+            if (!active && !LiveWatch.expecting) {
+                // Three minutes have passed with nothing live: stop waiting.
+                LiveWatch.done()
+                break
+            }
+            delay(1_000)
+        }
+    }
+
+    // After "Send to AI", bring the list forward: the live card sits on top of it.
+    LaunchedEffect(LiveWatch.expectedUntil) {
+        if (LiveWatch.expecting) {
+            openId = null
+            openCall = null
+            showSetup = false
+        }
+    }
+
     LaunchedEffect(openId) {
         val id = openId ?: return@LaunchedEffect
         detailError = null
@@ -97,6 +162,8 @@ private fun App(resumeTick: Int) {
             CallListScreen(
                 setupComplete = setup.complete,
                 onSetup = { showSetup = true },
+                live = live?.takeIf { it.active },
+                waitingForLive = LiveWatch.expecting,
                 calls = calls,
                 error = listError,
                 refreshing = refreshing,

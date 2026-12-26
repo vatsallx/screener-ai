@@ -102,6 +102,10 @@ createServer(async (req, res) => {
       return res.end(Buffer.from(await upstream.arrayBuffer()));
     }
 
+    // The live transcript only exists on the hosted server, which is where the
+    // voice platform can reach. Here the answer is always "nothing live".
+    if (req.method === "GET" && path === "/api/live") return send(res, 200, { active: false, lines: [] });
+
     // The test page asks for a call session; we get it from Bolna with our key.
     if (req.method === "POST" && path === "/api/bolna-session") {
       const r = await bolna("POST", "/web-call/session", { agent_id: env.BOLNA_AGENT_ID });

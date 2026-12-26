@@ -1,9 +1,9 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <!-- A speech bubble with a tick: a call that has been screened. -->
+    <!-- A speech bubble holding three sound bars: a voice that takes a message for you. -->
     <path android:fillColor="#FFFFFF"
-        android:pathData="M36,34h36a8,8 0,0 1,8 8v20a8,8 0,0 1,-8 8H56l-12,10v-10h-8a8,8 0,0 1,-8 -8V42a8,8 0,0 1,8 -8z" />
-    <path android:strokeColor="#1F4FD8" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M43,52l8,8l14,-15" />
+        android:pathData="M40,33h28a11,11 0,0 1,11 11v16a11,11 0,0 1,-11 11H52l-11,9v-9h-1a11,11 0,0 1,-11 -11V44a11,11 0,0 1,11 -11z" />
+    <path android:strokeColor="#5B4FE9" android:strokeWidth="5" android:strokeLineCap="round"
+        android:pathData="M43,48v8 M54,43v18 M65,47v10" />
 </vector>
