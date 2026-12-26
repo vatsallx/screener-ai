@@ -424,6 +424,22 @@ private fun CallDetail(call: ScreenedCall) {
                 }
             }
         }
+        if (call.nextStep != null) item {
+            // The AI's suggestion, first, because it is what the person came for.
+            Row(
+                Modifier.fillMaxWidth().clip(CardShape).background(if (call.priority == "high") Color(0xFFFDE8E8) else BrandSoft).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(36.dp).background(if (call.priority == "high") Urgent else Brand, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Glyph.Bolt, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp)) }
+                Column(Modifier.padding(start = 12.dp)) {
+                    Text("WHAT TO DO", color = if (call.priority == "high") Urgent else Brand, fontSize = 11.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
+                    Text(call.nextStep, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 23.sp)
+                }
+            }
+        }
         item {
             Card {
                 Column(Modifier.padding(18.dp)) {

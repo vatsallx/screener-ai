@@ -13,7 +13,7 @@ Unknown numbers are a daily tax in India: loan offers, credit cards, couriers, a
 3. **You tap Send to AI.** The app ends the ringing call.
 4. **The mobile network forwards the caller.** Call forwarding for busy, unanswered and unreachable calls was switched on during setup, so a call you cut goes to a virtual number.
 5. **The AI answers** on that number. It says it is an AI taking a message, asks who is calling and why, asks one follow-up at most, and hangs up within a minute.
-6. **After the call, the AI fills in five things:** caller name, purpose, a two-line summary, a verdict (spam, sales, delivery, personal, unsure) and a priority (high, medium, low).
+6. **After the call, the AI fills in six things:** caller name, purpose, a two-line summary, what to do next, a verdict (spam, sales, delivery, personal, unsure) and a priority (high, medium, low).
 7. **The server copies the finished call** from the voice platform and keeps it.
 8. **The app asks the server**, shows a notification, and lists the call with its transcript and a Call back button.
 
@@ -22,7 +22,7 @@ Unknown numbers are a daily tax in India: loan offers, credit cards, couriers, a
 | Part | Folder | What to know |
 |---|---|---|
 | App | `android/` | Kotlin with Jetpack Compose. `call/` holds the three files that touch phone calls: `ScreeningService` (hears about the call), `CallPopup` (the popup and ending the call), `ResultNotifier` (the notification). `ui/` holds the screens: the list and one call in `Screens.kt`, setup in `SetupScreen.kt`. `data/Calls.kt` reads from the server. |
-| Voice assistant | `agent/` | `prompt.md` is what the assistant is told. `setup.mjs` creates or updates the assistant on Bolna, including the five questions answered after each call. Run it after any change. |
+| Voice assistant | `agent/` | `prompt.md` is what the assistant is told. `setup.mjs` creates or updates the assistant on Bolna, including the six questions answered after each call. Run it after any change. |
 | Server | `server/` | `worker.mjs` is the hosted version (Cloudflare Workers). `server.mjs` is the laptop version, which also serves two browser pages: a list of calls and a page for placing test calls. `shared.mjs` is the logic both use. `live.mjs` is the live transcript logic (hosted version only). |
 | Checks | `tests/verdict-dryrun.mjs` | Eight written conversations with the verdict and priority each should get. No call is placed. Run it after changing the rules. |
 | Records | `DECISIONS.md`, `NUMBERS.md` | Every choice with its trade-off, and every measurement with how it was taken. Keep both current. |

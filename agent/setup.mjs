@@ -1,5 +1,5 @@
 // Creates or updates the Screener AI voice agent on Bolna, and the questions
-// Bolna answers after each call (caller name, purpose, summary, verdict, priority).
+// Bolna answers after each call (caller name, purpose, summary, next step, verdict, priority).
 //
 // Run from the repo root:  node agent/setup.mjs
 // Needs BOLNA_API_KEY in .env. Writes BOLNA_AGENT_ID back into .env.
@@ -173,9 +173,20 @@ const extractions = [
   {
     name: "Summary",
     question:
-      "Write a summary for the person who was called, in at most two short sentences, in English. Say who rang and " +
+      "Write a note to the person who was called, in at most two short sentences, in English. Say who rang and " +
       "what they wanted, for example: 'Priya from QuickCash Finance called to offer a pre-approved personal loan.' " +
-      "Do not mention the assistant. If the caller said nothing, answer: 'The caller did not say anything.'",
+      "Speak to the person directly as 'you' and 'your': write 'Your mother wants to talk on WhatsApp', never " +
+      "'the user's mother' or 'the person'. Do not mention the assistant. If the caller said nothing, answer: " +
+      "'The caller did not say anything.'",
+    is_subjective: true,
+  },
+  {
+    name: "Next Step",
+    question:
+      "In at most eight words, in English, what should the person who was called do about this call? Start with a verb. " +
+      "Examples: 'Go to the gate now', 'Call Karan back about Saturday', 'Call the hospital back immediately', " +
+      "'Nothing to do. It was a sales call.', 'Ignore it. Likely a scam.' " +
+      "Never suggest sharing an OTP, a password or bank details, or paying anyone.",
     is_subjective: true,
   },
   {

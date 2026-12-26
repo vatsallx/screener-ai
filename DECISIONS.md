@@ -40,7 +40,7 @@ Each entry: the question, the options, what we picked, why, and what we gave up.
 - **Why:** the voice is the first thing a caller, or someone watching the demo, notices. Sarvam stays for listening because callers in India switch between Hindi and English mid sentence.
 - **Gave up:** cost. The higher tier voice moves the whole agent from about 4 US cents a minute to about 6. Bolna charges in 30 second blocks, so every call so far, at 15 to 27 seconds, has cost a flat 3 cents. Bolna's own figure for what such a call uses is under 2 cents.
 - **Turn taking:** the agent waits 1.5 seconds after the caller stops before replying. At 0.9 it started its sign-off between a caller's name and their reason, which both the scripted calls and the owner's own test calls showed. It is also told not to thank or close until it has both who and why. Gave up: every reply is about half a second slower.
-- **Verdict:** decided after the call, not during it. Bolna reads the finished transcript and answers five fixed questions: caller name, purpose, a two line summary, a verdict chosen from five allowed answers (spam, sales, delivery, personal, unsure), and a priority (high, medium, low).
+- **Verdict:** decided after the call, not during it. Bolna reads the finished transcript and answers six fixed questions: caller name, purpose, a two line summary written to the owner as "you", what to do next in eight words or fewer, a verdict chosen from five allowed answers (spam, sales, delivery, personal, unsure), and a priority (high, medium, low).
 - **Why after the call:** the agent's only job on the call is to be short and polite. Judging the caller is a separate step, so the agent never tells someone they are spam.
 - **Call limits:** one follow up question at most, ask "are you still there?" after 7 seconds of silence and hang up after 12, hard stop at 60 seconds. The assistant is told to aim for under 45.
 
@@ -102,6 +102,17 @@ Each entry: the question, the options, what we picked, why, and what we gave up.
   - The AI's opening line and the caller's first sentence only appear together, once the caller has finished that first sentence, because that is the first time Bolna asks the model anything.
   - The server cannot tell the moment a call ends. The card stays for up to 45 seconds after the last line.
   - Only one live call is kept at a time, and it is replaced by the next.
+
+### 15. What the assistant says, and what it hands back
+- **Options:** a fixed script (ask who and why, say a set goodbye); or let it ask the one follow-up that fits the caller and close by repeating what it heard.
+- **Picked:** the second. A rider is asked where they are waiting, an urgent caller which number to call back, a friend whether to pass anything on, and a sales caller nothing. The closing line says the key detail back, using the caller's name. After the call the app also shows a short "what to do" line, such as "Go to the gate now".
+- **Why:** the fixed script worked but felt like a voicemail. Saying the message back tells the caller it was heard, and the "what to do" line saves the owner reading the summary to decide.
+- **Gave up:** calls run a few seconds longer, and there is one more thing the after-call model can get wrong. It is told never to suggest sharing an OTP or paying anyone.
+
+### 16. How the app looks
+- **Picked:** one visual style across the icon, popup, notification and screens: an indigo to violet sweep, white cards on soft shadows, and an icon for each kind of call. The list opens with the day at a glance and filter chips. A call's page adds Text and Save beside Call back.
+- **Why:** the first version was plain text on cards. It worked, but it did not look like something a person would choose to keep on their phone.
+- **Gave up:** nothing in size: the icons are drawn in code, so no icon library was added.
 
 ## Tested on the phone
 

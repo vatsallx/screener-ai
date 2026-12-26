@@ -33,6 +33,8 @@ data class ScreenedCall(
     val callerNumber: String?,
     val callerName: String?,
     val purpose: String?,
+    /** What the AI suggests doing about the call, in a few words. Missing on older calls. */
+    val nextStep: String? = null,
     val verdict: String,
     /** How soon the user needs to know: "high", "medium" or "low". Null on older calls. */
     val priority: String?,
@@ -150,6 +152,7 @@ object CallsApi {
             callerNumber = json.text("callerNumber"),
             callerName = json.text("callerName"),
             purpose = json.text("purpose"),
+            nextStep = json.text("nextStep")?.takeIf { it != "Not given" },
             verdict = json.text("verdict") ?: "unsure",
             priority = json.text("priority"),
             ready = json.optBoolean("ready", true),

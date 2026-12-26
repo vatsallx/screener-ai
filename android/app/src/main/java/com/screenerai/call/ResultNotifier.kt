@@ -95,7 +95,8 @@ object ResultNotifier {
             .setColor(0xFF5B4FE9.toInt())
             .setContentTitle("$label  ·  ${call.title}")
             .setContentText(call.shortLine)
-            .setStyle(Notification.BigTextStyle().bigText(call.shortLine))
+            // Pulled down, the notification also says what the AI suggests doing.
+            .setStyle(Notification.BigTextStyle().bigText(listOfNotNull(call.shortLine, call.nextStep?.let { "What to do: $it" }).joinToString("\n")))
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()

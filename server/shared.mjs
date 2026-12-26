@@ -26,7 +26,7 @@ export function toCall(x) {
     id: x.id,
     createdAt: x.created_at ?? null,
     // Bumped when the shape of a saved call changes, so older copies are fetched again.
-    v: 2,
+    v: 3,
     source: viaPhone ? "phone" : "web",
     // On a forwarded phone call this is the person who rang. Web test calls have none.
     callerNumber: viaPhone ? tel.from_number ?? null : null,
@@ -36,6 +36,8 @@ export function toCall(x) {
     recordingSource: tel.recording_url ?? null,
     callerName: pick("Caller Name", "subjective"),
     purpose: pick("Purpose", "subjective"),
+    // What the person should do about the call, in a few words.
+    nextStep: pick("Next Step", "subjective"),
     verdict: pick("Verdict", "objective") || (finished ? "unsure" : null),
     // How soon the user needs to know: high, medium or low.
     priority: pick("Priority", "objective"),
@@ -80,7 +82,7 @@ export async function syncStore(bolna, agentId, store, limit = 40) {
     // Skip calls we already have in full. Calls saved before recordings were
     // added are fetched once more to pick up their recording.
     const have = store[row.id];
-    if (have && have.ready && have.v === 2) continue;
+    if (have && have.ready && have.v === 3) continue;
     if (fetched++ >= limit) break;
     const full = await bolna("GET", `/executions/${row.id}`);
     if (full.status !== 200) continue;
