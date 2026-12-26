@@ -399,10 +399,12 @@ private fun Section(label: String, body: String) {
 }
 
 @Composable
+// The caller is on the left and the assistant on the right, the way a
+// messaging app shows the other person and you.
 private fun Bubble(message: String, fromCaller: Boolean) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        horizontalAlignment = if (fromCaller) Alignment.End else Alignment.Start,
+        horizontalAlignment = if (fromCaller) Alignment.Start else Alignment.End,
     ) {
         Text(if (fromCaller) "Caller" else "Screener AI", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
         Box(
@@ -412,8 +414,8 @@ private fun Bubble(message: String, fromCaller: Boolean) {
                     if (fromCaller) Color(0xFFF1F1EE) else Color(0xFFEEF2FF),
                     RoundedCornerShape(
                         topStart = 16.dp, topEnd = 16.dp,
-                        bottomStart = if (fromCaller) 16.dp else 4.dp,
-                        bottomEnd = if (fromCaller) 4.dp else 16.dp,
+                        bottomStart = if (fromCaller) 4.dp else 16.dp,
+                        bottomEnd = if (fromCaller) 16.dp else 4.dp,
                     ),
                 )
                 .padding(horizontal = 12.dp, vertical = 8.dp)

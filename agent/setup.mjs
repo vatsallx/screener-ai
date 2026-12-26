@@ -133,6 +133,9 @@ const agentBody = {
           // when a caller says their name, pauses, and then says why they called.
           // At 0.9 seconds it still jumped in. Longer feels slow on every reply.
           incremental_delay: 1500,
+          // Bolna's "fast" mode trades listening for speed and can start a reply
+          // while the caller is mid sentence. Off: this assistant should listen.
+          optimize_latency: false,
           // The agent stops talking as soon as the caller says one word.
           number_of_words_for_interruption: 1,
           // The agent says its own goodbye, so no extra closing line is added.
