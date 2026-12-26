@@ -49,6 +49,30 @@ async function bolna(method, path, body) {
 // cannot cut it off, so every extra word is time the caller has to wait.
 const WELCOME = "Hi, this is an AI assistant taking a message. Who's calling, and what's it about?";
 
+// Which language model writes the assistant's replies.
+//
+// Normally Bolna talks to OpenAI itself. For the live transcript, Bolna is
+// told to use a "custom" model instead, at our own server's address
+// (LIVE_LLM_URL in .env). Our server passes each question on to the same
+// OpenAI model and keeps a copy of the lines, which is what the app shows live.
+// The replies come from the same model either way, so the assistant should
+// sound the same. Leave LIVE_LLM_URL empty to go back to the normal set-up.
+//
+// Bolna must also be given the secret our server expects (LLM_PROXY_TOKEN).
+// That is done once in Bolna's dashboard, not here: see the README.
+const MODEL = "gpt-4.1-mini";
+const llmConfig = env.LIVE_LLM_URL
+  ? {
+      provider: "custom",
+      model: MODEL,
+      base_url: env.LIVE_LLM_URL.replace(/\/+$/, ""),
+      family: env.LIVE_LLM_FAMILY || "openai",
+      max_tokens: 100,
+      temperature: 0.2,
+    }
+  : { provider: "openai", model: MODEL, max_tokens: 100, temperature: 0.2 };
+console.log(env.LIVE_LLM_URL ? "Language model: through our server (live transcript on)" : "Language model: OpenAI direct (live transcript off)");
+
 const agentBody = {
   agent_config: {
     agent_name: "Screener AI",
@@ -63,7 +87,7 @@ const agentBody = {
           llm_agent: {
             agent_type: "simple_llm_agent",
             agent_flow_type: "streaming",
-            llm_config: { provider: "openai", model: "gpt-4.1-mini", max_tokens: 100, temperature: 0.2 },
+            llm_config: llmConfig,
           },
           // Sarvam's speech to text is built for Indian languages and for
           // callers who mix Hindi and English in one sentence.
