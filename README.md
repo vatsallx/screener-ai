@@ -7,10 +7,12 @@ An AI call screener for Android in India. When a number you don't know rings, on
   <img src="docs/screenshots/call.png" width="240" alt="One call: what to do, the message, and the AI's two judgements">
   <img src="docs/screenshots/call-transcript.png" width="240" alt="The recording and the conversation">
 </p>
+<p>
+  <img src="docs/screenshots/live.png" width="240" alt="The conversation appearing live while the AI talks to the caller">
+  <img src="docs/screenshots/popup.png" width="480" alt="The popup shown over an incoming call">
+</p>
 
-<img src="docs/screenshots/popup.png" width="480" alt="The popup shown over an incoming call">
-
-Every caller in these pictures is invented. The calls are real phone calls, placed by a second voice agent reading a script (see [Checks](#checks)); the popup shows a made-up number.
+The first three pictures show invented callers: real phone calls, placed by a second voice agent reading a script (see [Checks](#checks)). The live conversation is a call I placed to myself from a second phone, in Hindi. The popup is the app's own preview, with a made-up number.
 
 ## What it does
 
