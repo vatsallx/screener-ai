@@ -16,6 +16,8 @@ UPSTREAM_MODEL = "qwen/qwen3.8-27b"
 # If the first model says "too many requests", the same model run by Cloudflare
 # answers instead. Free up to a daily allowance, then it simply stops.
 BACKUP_MODEL = "@cf/qwen/qwen3.8-27b"
+# Thousandths of a second to hold each reply back, so a caller who pauses can carry on.
+LISTEN_GAP_MS = "700"
 
 [[kv_namespaces]]
 binding = "CALLS"

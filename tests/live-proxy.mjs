@@ -65,6 +65,9 @@ writeFileSync(
     `UPSTREAM_API_KEY=${UPSTREAM_KEY}`,
     `UPSTREAM_BASE_URL=${MOCK}`,
     "UPSTREAM_MODEL=mock-model",
+    // No listening gap here: this test measures what the server itself adds.
+    "LISTEN_GAP_MS=0",
+    "BACKUP_MODEL=",
     "BOLNA_API_KEY=not-used-in-this-test",
     "",
   ].join("\n")

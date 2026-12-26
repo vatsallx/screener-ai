@@ -31,6 +31,7 @@
 //   UPSTREAM_BASE_URL          plain setting: where the real language model lives
 //   UPSTREAM_MODEL             plain setting: which model to ask for (optional)
 //   BACKUP_MODEL               plain setting: a Cloudflare-run model to fall back on (optional)
+//   LISTEN_GAP_MS              plain setting: how long to hold each reply back, so the caller can carry on (optional)
 //   LIVE                       the small store the live conversation is kept in
 
 import { DurableObject } from "cloudflare:workers";
@@ -171,6 +172,18 @@ async function llm(request, env, ctx, pathname) {
     ctx.waitUntil(heard);
   }
 
+  // A listening gap. The voice platform asks for a reply the moment it thinks
+  // the caller has stopped, and it is often wrong: people say their name,
+  // breathe, and carry on. Holding the answer back for a moment costs a short
+  // silence, and if the caller does carry on, the platform throws this answer
+  // away and asks again with the whole sentence. The model is already working
+  // during the wait, so the gap is not added on top of its thinking time.
+  // A caller who has only said a word or two ("It's Karan.") has almost
+  // certainly not finished, so the gap is doubled for those.
+  const lastSaid = said.length && said[said.length - 1].role === "caller" ? said[said.length - 1].message : "";
+  const fewWords = lastSaid.split(/\s+/).filter(Boolean).length <= 3;
+  const gap = spoken ? Math.min((Number(env.LISTEN_GAP_MS) || 0) * (fewWords ? 2 : 1), 3000) : 0;
+  if (gap) await new Promise((r) => setTimeout(r, gap));
   let upstream = await asked;
   // The free tier of the first model allows only so many words a minute, and a
   // single call can use that up. When it says "too many" (429) or fails, ask
