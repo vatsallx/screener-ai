@@ -109,7 +109,10 @@ object CallPopup {
             Log.w(TAG, "Cannot end the call: phone permission not granted")
         } else {
             try {
+                // Mark it first, so the watcher above does not also treat this as an unanswered call.
+                sent = true
                 val ended = context.getSystemService(TelecomManager::class.java).endCall()
+                if (!ended) sent = false
                 Log.d(TAG, "endCall() returned $ended")
                 // The caller is now on their way to the AI. Tell the user what it finds.
                 if (ended) {
@@ -150,6 +153,73 @@ object CallPopup {
     }
 
     // Take the popup down when the call is answered, declined or stops ringing.
+    // ---- How the call ended ----------------------------------------------------
+    //
+    // Call forwarding is set at the network for busy, unanswered and
+    // unreachable. So a caller reaches the AI in three ways: the user taps
+    // "Send to AI", declines the call, or lets it ring out. Only the first goes
+    // through this app. This watcher catches the other two: if the phone stops
+    // ringing without the call having been answered, the app waits for the
+    // AI's result exactly as it does after a tap.
+    //
+    // It cannot tell a declined call from one the caller gave up on. In that
+    // case nothing reaches the AI, the wait finds nothing and ends quietly.
+
+    private var outcome: TelephonyCallback? = null
+    private var outcomeTimeout: Runnable? = null
+    /** True once this call has been handed over by the tap, so it is not handled twice. */
+    private var sent = false
+
+    fun watchOutcome(context: Context, number: String) {
+        if (context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) return
+        stopOutcomeWatch(context)
+        sent = false
+        var rang = false
+        var answered = false
+        val listener = object : TelephonyCallback(), TelephonyCallback.CallStateListener {
+            override fun onCallStateChanged(state: Int) {
+                when (state) {
+                    TelephonyManager.CALL_STATE_RINGING -> rang = true
+                    // The line is in use: the user picked up (or was already on a call).
+                    TelephonyManager.CALL_STATE_OFFHOOK -> answered = true
+                    TelephonyManager.CALL_STATE_IDLE -> {
+                        // Android reports the current state as soon as we start
+                        // listening, which can be "idle" just before the ring.
+                        if (!rang && !answered) return
+                        stopOutcomeWatch(context)
+                        if (!answered && !sent) {
+                            Log.d(TAG, "Unknown call ended unanswered: waiting for the AI's result")
+                            ResultNotifier.watch(context, number)
+                            // Shorter than after a tap: the caller may simply have hung up.
+                            LiveWatch.expect(90_000L)
+                        }
+                    }
+                }
+            }
+        }
+        try {
+            context.getSystemService(TelephonyManager::class.java).registerTelephonyCallback(context.mainExecutor, listener)
+            outcome = listener
+            // A phone rings for well under two minutes. Never keep listening for longer.
+            val task = Runnable { stopOutcomeWatch(context) }
+            outcomeTimeout = task
+            main.postDelayed(task, 120_000)
+        } catch (e: Exception) {
+            Log.w(TAG, "Cannot watch how the call ends: ${e.message}")
+        }
+    }
+
+    private fun stopOutcomeWatch(context: Context) {
+        outcomeTimeout?.let { main.removeCallbacks(it) }
+        outcomeTimeout = null
+        val listener = outcome ?: return
+        outcome = null
+        try {
+            context.getSystemService(TelephonyManager::class.java).unregisterTelephonyCallback(listener)
+        } catch (_: Exception) {
+        }
+    }
+
     private fun watchForCallEnd(context: Context) {
         if (context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
             // Without the permission we cannot see the call end, so do not leave the popup up forever.

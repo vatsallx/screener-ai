@@ -83,8 +83,8 @@ object LiveWatch {
     var expectedUntil by mutableLongStateOf(0L)
         private set
 
-    fun expect() {
-        expectedUntil = System.currentTimeMillis() + WATCH_FOR_MS
+    fun expect(forMs: Long = WATCH_FOR_MS) {
+        expectedUntil = System.currentTimeMillis() + forMs
     }
 
     /** The conversation has been seen and has ended: stop looking. */

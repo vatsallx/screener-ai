@@ -141,6 +141,13 @@ Each entry: the question, the options, what we picked, why, and what we gave up.
 - **Why:** no Google sign-in, no new account or key, and Android's calendar already expands repeating events. Doing the comparison in code came from a test: asked to compare times itself, the free model called a clear time taken and offered alternatives that were also taken.
 - **Gave up:** a caller can still learn, one time at a time, whether single hours work, so "0 facts shared" is no longer strictly true when this is on. It only knows calendars synced to this phone. All-day entries and events marked free are ignored. The side question adds a pause before the assistant answers (see NUMBERS.md), and if it takes over 2.5 seconds the assistant just says it will pass the time on. India time is assumed. The laptop server does not have this, only the hosted one.
 
+### 21. Calls that reach the AI without the tap
+- **The gap:** forwarding is set at the network for busy, unanswered and unreachable. So a caller reaches the AI not only when Send to AI is tapped, but also when the call is declined or rings out. "Not now" only closes the popup. In those cases the call appeared in the list silently: no notification, no live view.
+- **Options:** leave it; rename "Not now"; or have the app wait for a result after any unknown call that ends unanswered.
+- **Picked:** wait for the result. The app watches how each unknown call ends. If the phone stops ringing without being answered and without the tap, it waits for the AI's result and notifies, and the Calls tab shows the live conversation if the app is open. It does not open the app by itself, because nobody asked it to.
+- **Why:** a call that was ignored may be the urgent one, and it should not depend on opening the app to find out.
+- **Gave up:** the app cannot tell a declined call from one the caller gave up on. Then nothing reaches the AI, and the Calls tab shows "Connecting the caller" for up to a minute and a half before giving up. Needs the phone-state permission already asked for in setup. Not yet tried on a real call.
+
 ## Tested on the phone
 
 Google Pixel 8a, Android 17 (API level 37), security patch October 2026. Carrier: Airtel. Tested 25 Dec 2026.

@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 
 /**
- * After the user taps "Send to AI", waits for the AI to finish the call and
+ * After the user taps "Send to AI", or declines or misses an unknown call, waits for the AI to finish the call and
  * then shows a notification with who rang and what they wanted.
  *
  * Urgent calls make a sound and pop up. Spam and sales arrive silently.

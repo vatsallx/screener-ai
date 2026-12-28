@@ -10,7 +10,7 @@ Unknown numbers are a daily tax in India: loan offers, credit cards, couriers, a
 
 1. **A call arrives.** Android tells the app about it, because the app holds the "call screening" role. Android only does this for numbers that are not in your contacts.
 2. **The app lets it ring** and draws a small popup on top of the call screen. It works on the lock screen.
-3. **You tap Send to AI.** The app ends the ringing call.
+3. **You tap Send to AI.** The app ends the ringing call. If you decline the call or let it ring out instead, the network forwards the caller all the same, and the app waits for that result too.
 4. **The mobile network forwards the caller.** Call forwarding for busy, unanswered and unreachable calls was switched on during setup, so a call you cut goes to a virtual number.
 5. **The AI answers** on that number. It says it is an AI taking a message, asks who is calling and why, asks one follow-up at most, and hangs up within a minute.
 6. **After the call, the AI fills in six things:** caller name, purpose, a two-line summary, what to do next, a verdict (spam, sales, delivery, personal, unsure) and a priority (high, medium, low).
